@@ -151,7 +151,9 @@ $$\delta_{\text{raw}}(t) = \underbrace{k_{\text{pp}} \cdot \arctan\!\left(\frac{
 $$L_d(v) = L_{d,\min} + k_{d}\, v \quad \left(L = 2.7\text{ m},\; L_{d,\min} = 2.4\text{ m},\; v_{\text{soft}} = 2.5\text{ m/s}\right)$$
 
 3. **Implementation:** `StanleyPursuitController.compute()` filters $e_1, e_2$ via `PT1Filter`, evaluates $\delta_{\text{pp}} + \delta_{\text{st}}$ in radians, saturates to $\pm\delta_{\max}$ (`0.55 rad`), enforces a `2.2 rad/s` steering rate limit, and maps to AVIS percentage commands:
+
    $$u_{\text{steer}} = \mathrm{clamp}\!\left(\frac{\delta_{\text{limited}}}{\delta_{\max}} \times 100,\; -100,\; +100\right)\ [\%]$$
+
    - **Sign Conventions & Blended Angle $e_2$:** $e_1 > 0$ when the lane center is to the **right**; $e_2 > 0$ when the target/lane heading points **right**; $u_{\text{steer}} > 0$ commands **right** steering (`steer_sign = +1.0`). In `lane_detector.py`, $e_2 = (1 - w_{\text{blend}})\,\theta_{\text{tan}} + w_{\text{blend}}\,\alpha_{\text{pp}}$, where $w_{\text{blend}}$ corresponds to `curve_blend`.
 4. **Parameters:**
    - $k_{\text{pp}}$ (`0.63` Race, `0.58` Obstacle): **dimensionless** scaling weight on the Pure Pursuit term.
@@ -187,6 +189,8 @@ Because this linearized model neglects simulator latency and steering actuator l
 
 ![Stanley and Pure Pursuit Curves](media/fig2_stanley_pursuit_curves.png)
 
+*Fig. 1: Stanley effective lateral gain vs. speed and Pure Pursuit adaptive lookahead distance for Race and Obstacle configurations.*
+
 ---
 
 ## 5. Computer Vision: BEV, Centerline Curve, Moving Target Dot & Safety Guards
@@ -204,18 +208,20 @@ Because this linearized model neglects simulator latency and steering actuator l
    - **Front-Perspective `Yellow Tracker` & `Boundary Guard`:** Hood-view median+EMA yellow tracking (`[20, 120, 140]..[35, 255, 255]`). `BoundaryGuard` monitors the predicted vehicle corridor (`0.6 m .. 2.0 m`) using current steering and a bicycle turning-radius approximation, computing `correction_m` for visualization/logging; in the current implementation, `correction_m` is **not** directly added to the lateral controller's steering command, so `BoundaryGuard` operates as a safety-monitoring and warning mechanism rather than an active steering controller.
 4. **Parameters:** `lane_width_meters = 3.5 m`, `bev_horizon_m = 7.5 m`, `n_windows = 8`, `minpix = 10`, EMA weights `0.2/0.8` (width), `0.45/0.55` (target dot), `0.30/0.70` (yellow tracker).
 5. **Assumptions:** Assumes a flat road plane (fixed homography), consistent lighting/HSV contrast, and lane width near `3.5 m`.
-6. **Results:** Stable dual-line tracking through straightaways and tight curves (`Fig. 2b`, `Fig. 2c`) without falling onto green roadside grass.
+6. **Results:** Stable dual-line tracking through straightaways and tight curves (`Fig. 2`, `Fig. 3`) without falling onto green roadside grass.
 
 | BEV Centerline Curve & Moving Target Dot | Dynamic Boundary Guard Corridor |
 | :---: | :---: |
 | ![BEV Centerline Curve & Moving Lookahead Target Dot](media/bev_centerline.jpg) | ![Boundary Guard Corridor](media/boundary_guard.jpg) |
 | *Yellow divider, White edge, 2nd-order green centerline, cyan Pure Pursuit vector, and moving red target dot.* | *Hood-camera steering-predicted corridor (`0.6 m .. 2.0 m`) monitoring lane-boundary clearance in real time.* |
 
+*Fig. 2: Real-time BEV Active Lane output (left) and hood-camera `Boundary Guard` safety corridor (`0.6 m .. 2.0 m`, right).*
+
 | Boundary Guard (Straight & Entry) | Boundary Guard (Curve Tracking) |
 | :---: | :---: |
 | ![Boundary Guard Live Demo](media/boundary_guard_demo.gif) | ![Boundary Guard Curve Demo](media/boundary_guard_curve_demo.gif) |
 
-*Fig. 2c: Real-time `Boundary Guard` corridor adapting dynamically to steering angle through straightaways and curves (`BOUNDARY CLEAR`).*
+*Fig. 3: Real-time `Boundary Guard` corridor adapting dynamically to steering angle through straightaways and curves (`BOUNDARY CLEAR`).*
 
 ---
 
@@ -234,6 +240,8 @@ $$RC = \frac{1}{2\pi f_c}, \qquad k = \frac{\Delta t}{RC + \Delta t}, \qquad y[k
 6. **Results:** Replacing the earlier cascaded smoothing filters (`~150–200 ms` filter-only lag) with a single PT1 stage reduced filter lag to `~26 ms` (saving `~125–175 ms`) and reduced observed corner oscillation.
 
 ![PT1 Frequency Response](media/fig1_pt1_frequency_response.png)
+
+*Fig. 4: Frequency and phase response of the continuous first-order PT1 prototype (`f_c = 6.0 Hz`) relative to `20 Hz` and `30 Hz` Nyquist limits.*
 
 ### Closed-Loop Latency Budget
 | Pipeline Stage | Before (Cascaded LQR) | After (Current Pipeline) | Notes |
@@ -261,6 +269,8 @@ stateDiagram-v2
 *Legend: `lt` denotes less than (`<`).*
 
 ![Smoothstep Return Ramp](media/fig3_obstacle_return_ramp.png)
+
+*Fig. 5: `2.8 s` smoothstep S-curve lane re-entry gain ramp compared against an abrupt step switch.*
 
 ---
 
@@ -293,7 +303,9 @@ $$v_{\text{curve,max}} = \begin{cases} 3.6 \sqrt{\dfrac{a_{\text{lat,max}}}{|\ka
 1. **Purpose:** Provide real-time telemetry visualization, live gain tuning over UDP, and post-run frequency/step diagnostics without modifying controller code.
 2. **Theory (Closed-Loop Response Estimation vs. Open-Loop Plant ID):**
    - `wiener_step_deconv()` computes Hann-windowed cross- and auto-power spectra using $S_{xy}(f) = \langle X^*(f)\,Y(f)\rangle$ (so $H = Y/X$) and applies **Wiener-Regularized Frequency-Response Estimation**:
+
      $$H(f) = \frac{S_{xy}(f)}{S_{xx}(f) + \lambda \max(S_{xx})}, \qquad s(t) = \int_0^t \mathcal{F}^{-1}\{H(f)\}(\tau)\, d\tau$$
+
    - **Scope & Important Distinction:** Estimating a **closed-loop input-output response** from logged setpoint/measurement pairs is **not** interchangeable with identifying the **open-loop plant**. The current implementation applies `wiener_step_deconv()` **only to the longitudinal speed loop** ($x(t) = v_{\text{target}}(t)$, $y(t) = v_{\text{actual}}(t)$). Although lateral error signals are plotted in the Toolbox for visualization and comparison, **Wiener-regularized frequency-response estimation is not executed on the lateral loop** (any lateral disturbance-to-error interpretation is strictly theoretical).
 3. **Implementation (`toolbox/pid_toolbox_gui.py`):**
    - **Live UDP Monitor (`127.0.0.1:25010 / 25011`):** 4 synchronized plots (Speed, Lateral/Heading error, Stanley+PP terms, PID terms) with `Apply Live`, `Save params.yaml`, and `Export CSV`.
@@ -301,11 +313,11 @@ $$v_{\text{curve,max}} = \begin{cases} 3.6 \sqrt{\dfrac{a_{\text{lat,max}}}{|\ka
    - **Spectral Analyzer (FFT):** Plots signal power spectra to inspect noise bands.
 4. **Parameters:** `window_ms = 5000.0 ms`, Hann windowing with `50%` overlap (`hop = win_n // 2`), regularization `reg_frac = 0.002`.
 5. **Assumptions:** Requires a **persistently exciting** input (`std(x) >= 1e-4`); normalizing $s(t)$ discards DC gain information. Future work should report magnitude-squared coherence $\gamma^2(f) = |S_{xy}(f)|^2 / (S_{xx}(f) S_{yy}(f))$ and confidence bands.
-6. **Results:** Used live at `29.4 Hz` (`Fig. 4b`) to monitor `Lat RMSE`, inspect steering smoothness, and trigger live Bayesian tuning.
+6. **Results:** Used live at `29.4 Hz` (`Fig. 6`) to monitor `Lat RMSE`, inspect steering smoothness, and trigger live Bayesian tuning.
 
 ![PID Toolbox Live UDP Monitor](media/pid_toolbox_live.gif)
 
-*Fig. 4b: Live `PID Toolbox` GUI (`29.4 Hz` UDP telemetry, 4-panel Speed / Error / Stanley+PP / PID curves, live gain tuning, and `Auto-Tune Stanley+PP (Live BO)`).*
+*Fig. 6: Live `PID Toolbox` GUI (`29.4 Hz` UDP telemetry, 4-panel Speed / Error / Stanley+PP / PID curves, live gain tuning, and `Auto-Tune Stanley+PP (Live BO)`).*
 
 ---
 
@@ -322,7 +334,9 @@ flowchart LR
 1. **Purpose:** Search for **useful controller parameters** (`k_e, k_pp, k_d`) directly on live closed-loop runs without building an explicit vehicle dynamics model. With an 8-evaluation budget in 3D, this procedure is a practical heuristic search and **does not establish global optimality or prove superiority over other optimization methods**.
 2. **Theory:** Models the unknown empirical cost $J(\theta)$ with a **Gaussian Process (GP)** surrogate (RBF kernel) and selects each next candidate $\theta$ by maximizing **Expected Improvement (`EI`)** over `n_cand = 1200` random samples.
    - **Curve-Activated Empirical Objective Function:** Curve samples are isolated via `curve_mask = (|e2| > 0.04 rad) | (|steer| > 8%)` (activated when `≥ 15` curve samples exist; otherwise falling back to full-window MSE). Note that the ratio $\overline{e_{1,\text{curve}}^2} / \max(\overline{e_{2,\text{curve}}^2}, 0.004)$ is dimensionally heterogeneous ($\text{m}^2 / \text{rad}^2$) and is therefore an **empirical, unit-dependent weighting heuristic** rather than a physically dimensionless tracking metric:
+
      $$J(\theta) = 0.35\,\frac{\overline{e_{1,\text{curve}}^2}}{\max\!\left(\overline{e_{2,\text{curve}}^2},\, 0.004\right)} + 0.10\,\frac{\max |e_{1,\text{curve}}|^2}{\max\!\left(\overline{e_{2,\text{curve}}^2},\, 0.004\right)} + 0.8\,\overline{u_{\text{norm}}^2} + 0.06\,\overline{\Delta u^2}$$
+
      where $u_{\text{norm}} = u_{\text{steer}} / 100 \in [-1, 1]$ and $\Delta u = u_k - u_{k-1}$ is the step-to-step steering percentage difference. Note that $\overline{\Delta u^2}$ serves as a **steering-variation penalty** and should **not** be interpreted as physical steering jerk (since it is not normalized by $\Delta t$). Because both the curve mask and normalization use closed-loop signals, $J(\theta)$ is an **empirical controller-dependent performance measure** rather than a purely geometric or physically dimensionless tracking metric, while the floor $\max(\overline{e_2^2},\, 0.004\text{ rad}^2)$ prevents numerical blow-up on mild curves.
 3. **Implementation (`autotune_stanley.py`, `pid_toolbox_gui.py`):** Evaluates **8 live 10-second windows** over UDP (`25010 / 25011`), using thread-safe `_bo_lock` buffering when launched from the Toolbox's **`Auto-Tune Stanley+PP (Live BO)`** button.
 4. **Parameters:** Search bounds `[0.5, 3.5] × [0.5, 2.0] × [0.05, 0.30]`, normalized RBF `lengthscale = 0.28`, `noise_var = 1e-3`, exploration margin `0.01`.
@@ -392,7 +406,7 @@ python main.py --drive --show-lane
 | **Stanley Only** | — | — | — | — | — | — |
 | **Stanley + Pure Pursuit (Ours)** | AVIS (`36.4–50.0 km/h` mean) | `0.159 ± 0.057 m` (`N = 10`) | `1.080 ± 0.459 m` | `52.57 ± 24.23 %/s` | `1:15` (Race) / `1:45` (Obstacle) | `0.006 ± 0.018%` `> 1.75 m` |
 
-- **Experimental Interpretation & Reproducibility Status:** The logged metrics across all archived CSV runs—Race Runs (`N = 10`, Section 12.1), Obstacle Runs (`N = 22`), and LQR Baseline Runs (`N = 35`)—represent real logged closed-loop telemetry under AVIS conditions, and are distinct from theoretical predictions or independent ground-truth validation. Likewise, `29.4 Hz` is a single live HUD observation (`Fig. 4b`), `58.0 km/h` comes from an observed AVIS `1.2.9` cornering run without archived YAML metadata, and `0.032 m` is an undocumented separate reference value that must **not** be cited as definitive proof of controller superiority until repeated trials, tracks, configs, and departure thresholds are recorded. Direct controller comparisons require identical tracks, vehicle configurations, target speeds, evaluation intervals, and measurement definitions.
+- **Experimental Interpretation & Reproducibility Status:** The logged metrics across all archived CSV runs—Race Runs (`N = 10`, Section 12.1), Obstacle Runs (`N = 22`), and LQR Baseline Runs (`N = 35`)—represent real logged closed-loop telemetry under AVIS conditions, and are distinct from theoretical predictions or independent ground-truth validation. Likewise, `29.4 Hz` is a single live HUD observation (`Fig. 6`), `58.0 km/h` comes from an observed AVIS `1.2.9` cornering run without archived YAML metadata, and `0.032 m` is an undocumented separate reference value that must **not** be cited as definitive proof of controller superiority until repeated trials, tracks, configs, and departure thresholds are recorded. Direct controller comparisons require identical tracks, vehicle configurations, target speeds, evaluation intervals, and measurement definitions.
 - **Speed Envelope Across AVIS Tracks:** Peak speed is profile-dependent and driven by the configured `max_lateral_accel_ms2` (`10.0 m/s²` in the two active workspace YAML configurations, not necessarily every preset in `Parameters/`) and track curvature. Tight-circuit runs saturated around `44–45 km/h`, whereas wider segments reached `58.0 km/h` in cornering tests and up to `89.0 km/h` in Logged Race Run `064416`.
 
 ### Limitations & Threats to Validity
@@ -405,7 +419,7 @@ python main.py --drive --show-lane
 | Component / Environment | Observed / Target Value | Notes |
 | :--- | :---: | :--- |
 | **Perception Frame Time** | Not profiled separately | BEV + Sliding Window + Yellow Tracker |
-| **Control Loop Rate** | `30.0 Hz` target (`28.5–29.6 Hz` logged) | `29.4 Hz` observed in `PID Toolbox` (`Fig. 4b`) |
+| **Control Loop Rate** | `30.0 Hz` target (`28.5–29.6 Hz` logged) | `29.4 Hz` observed in `PID Toolbox` (`Fig. 6`) |
 | **Hardware & OS** | `HP ZBook 15 G3` (`Windows 10`) | `Intel Core i7-6820HQ @ 2.70 GHz`, `NVIDIA Quadro M1000M`, `16 GB RAM` |
 | **Software Stack** | `Python 3.13` (`numpy==2.2.4`, `scipy==1.15.3`, `opencv-python>=4.10.0.84`, `PyYAML==6.0.2`, `matplotlib==3.10.1`) | `AVIS Engine: 1.2.7 / 1.2.8 / 1.2.9` (Race: `1.2.7–1.2.9`, Obstacle: `1.2.8–1.2.9`) |
 
@@ -417,22 +431,24 @@ python main.py --drive --show-lane
 
 ![Closed-Loop Telemetry Run](media/fig4_telemetry_tracking.png)
 
-### Live Demo GIFs & Simulator Screenshots
+*Fig. 7: Closed-loop AVIS telemetry from Logged Race Run `211917` (`96.8 s`, `Lat RMSE = 0.118 m`).*
+
+### Live Demo GIFs
 ![Race Mode Demo](media/race_demo.gif)
 
-*Fig. 5a: High-speed cornering & lane-keeping demo in Race Mode (`Stanley + Pure Pursuit`, `Boundary Guard`, `Yellow Tracker`, and `Active Lane Mask`).*
+*Fig. 8a: High-speed cornering & lane-keeping demo in Race Mode (`Stanley + Pure Pursuit`, `Boundary Guard`, `Yellow Tracker`, and `Active Lane Mask`).*
 
 ![Curve Tracking Demo](media/curve_demo.gif)
 
-*Fig. 5b: Smooth curve tracking demo showing real-time BEV centerline fitting, moving lookahead target dot, and `Boundary Guard` clearance.*
+*Fig. 8b: Smooth curve tracking demo showing real-time BEV centerline fitting, moving lookahead target dot, and `Boundary Guard` clearance.*
 
 ![Precision Cornering Demo](media/precision_cornering_demo.gif)
 
-*Fig. 5c: Precision cornering demo at high speed with `Boundary Guard` and `Yellow Tracker` synchronized.*
+*Fig. 8c: Precision cornering demo at high speed with `Boundary Guard` and `Yellow Tracker` synchronized.*
 
 ![Obstacle Avoidance Demo](media/obstacle_demo.gif)
 
-*Fig. 5d: Live obstacle avoidance maneuver — early ultrasonic detection, left-lane overtake, and smooth `2.8 s` S-curve re-entry into the main lane.*
+*Fig. 8d: Live obstacle avoidance maneuver — early ultrasonic detection, left-lane overtake, and smooth `2.8 s` S-curve re-entry into the main lane.*
 
 ### Nomenclature
 | Symbol | Description | Unit |
@@ -475,7 +491,7 @@ Across **`N = 10` substantial Race-mode runs** (`≥ 500` samples each from `PS 
 
 ![Pooled Lateral Error Distribution and CDF](media/fig5_race_error_distribution.png)
 
-*Fig. 6: Empirical probability density and cumulative distribution (CDF) of perception-based lateral error across `N = 10` Race runs (`176,154` samples; `p95 = 0.304 m`, `p99 = 0.485 m`).*
+*Fig. 9: Empirical probability density and cumulative distribution (CDF) of perception-based lateral error across `N = 10` Race runs (`176,154` samples; `p95 = 0.304 m`, `p99 = 0.485 m`).*
 
 - **Archived GitHub Race Subset (`N = 3` Runs: `205433`, `064416`, `211917`; `146,460` samples, `83.7 minutes`):** `Lat RMSE = 0.132 ± 0.027 m`, `Max |e₁| = 1.130 ± 0.424 m`, `Steering Command Rate RMS = 44.42 ± 7.78 %/s` (`28.50–29.35 Hz`). Note that the `8` CSV files committed directly to GitHub contain `256,366` samples (`256,374` lines including 8 headers).
 - **Obstacle Avoidance Validation (`N = 22` Runs from `PS Obstacle.rar`, `118,053` samples, `66.78 minutes`, `110` active obstacle-avoidance maneuvers):**
@@ -496,11 +512,11 @@ Across **`N = 10` substantial Race-mode runs** (`≥ 500` samples each from `PS 
 
 ![LQR vs Stanley+Pure Pursuit Statistical Comparison](media/fig6_lqr_vs_stanley_comparison.png)
 
-*Fig. 7: Statistical comparison of LQR (`N = 35` runs, `1.8–23.4 km/h` mean) vs. Stanley + Pure Pursuit Race (`N = 10` runs, `36.4–50.0 km/h` mean) with 95% Student-$t$ Confidence Intervals.*
+*Fig. 10: Statistical comparison of LQR (`N = 35` runs, `1.8–23.4 km/h` mean) vs. Stanley + Pure Pursuit Race (`N = 10` runs, `36.4–50.0 km/h` mean) with 95% Student-$t$ Confidence Intervals.*
 
 ![Obstacle Avoidance Statistical Summary](media/fig7_obstacle_summary.png)
 
-*Fig. 8: Obstacle Avoidance (`N = 22` runs, `110` maneuvers) — (a) `idle`-state lateral error density (`p50 = 0.111 m`), and (b) `idle`-only `Lat RMSE` vs. avoidance maneuver count per run.*
+*Fig. 11: Obstacle Avoidance (`N = 22` runs, `110` maneuvers) — (a) `idle`-state lateral error density (`p50 = 0.111 m`), and (b) `idle`-only `Lat RMSE` vs. avoidance maneuver count per run.*
 
 ### 12.2 Software & Telemetry Verification
 - **Offline Unit Tests:** `test_offline.py` verifies module interfaces without requiring a live simulator connection.
