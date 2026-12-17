@@ -1,5 +1,6 @@
 # Autonomous Driving Control System — FIRA FUM CUP 2026 (AVIS Engine)
 
+[![Award](https://img.shields.io/badge/FIRA%20FUM%20CUP%202026-3rd%20Place%20(Pro)-CD7F32.svg)](https://events.avisengine.com/verify/award/AWD-T252HCCAZA)
 [![Python 3.13](https://img.shields.io/badge/Python-3.13-blue.svg)](https://www.python.org/)
 [![OpenCV](https://img.shields.io/badge/Vision-OpenCV%20BEV-green.svg)](https://opencv.org/)
 [![Control](https://img.shields.io/badge/Control-Stanley%20%2B%20Pure%20Pursuit%20%2B%20PID-orange.svg)](#4-lateral-control-from-lqr-to-stanley--pure-pursuit)
@@ -327,10 +328,19 @@ python main.py --drive --show-lane
 | $f_c$ | PT1 low-pass filter cutoff frequency (`6.0`) | $\text{Hz}$ |
 | $a_{\text{lat,max}}$ | Maximum permissible lateral acceleration | $\text{m/s}^2$ |
 
-### Team — Parvan-X (FIRA FUM CUP 2026)
-> *Update the names, roles, and GitHub handles below before final release:*
+### Competition Achievement & Team — Parvan
+
+- **Event:** FIRA FUM CUP 2026 — Robotics & Innovation Boot Camp (December 16–17, 2026)
+- **Venue:** Faculty of Engineering, Ferdowsi University of Mashhad, Iran
+- **Result:** **3rd Place — Autonomous Cars Challenge Simulation (Pro)** (Verify Certificate: [`AWD-T252HCCAZA`](https://events.avisengine.com/verify/award/AWD-T252HCCAZA))
 
 | Member | Role | GitHub |
 | :--- | :--- | :--- |
-| **Mohsen Mirmehrabi**| Control Architecture, Bayesian Optimization & Integration | [@Mmirmehrabi](https://github.com/Mmirmehrabi) |
+| **Mohsen Mirmehrabi** | Control Architecture, Bayesian Optimization & Integration | [@Mmirmehrabi](https://github.com/Mmirmehrabi) |
 | **Mehrshad Tanjoo** | Computer Vision (BEV, HSV, Boundary Guard) | [@Mehrshad-Tanjoo](https://github.com/Mehrshad-Tanjoo) |
+
+| Team Parvan — FIRA FUM CUP 2026 Finalist | Certificate of Award (3rd Place — Pro) |
+| :---: | :---: |
+| ![Team Parvan — FIRA FUM CUP 2026](media/team_parvan_fira_fum_2026.jpg) | ![FIRA FUM CUP 2026 Certificate of Award — Team Parvan](media/fira_fum_2026_certificate.jpg) |
+
+*Team Parvan (Mohsen Mirmehrabi & Mehrshad Tanjoo) — 3rd Place in Autonomous Cars Challenge Simulation (Pro), VAHDANI CUP / FIRA FUM CUP 2026.*
