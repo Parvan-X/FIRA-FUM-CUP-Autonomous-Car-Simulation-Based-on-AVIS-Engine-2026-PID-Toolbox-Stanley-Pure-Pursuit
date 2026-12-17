@@ -552,7 +552,7 @@ Across **`N = 10` substantial Race-mode runs** (`≥ 500` samples each from `PS 
 *Team Parvan (Mohsen Mirmehrabi & Mehrshad Tanjoo) — 3rd Place in Autonomous Cars Challenge Simulation (Pro), VAHDANI CUP / FIRA FUM CUP 2026.*
 
 ### License & Citation
-- **License:** Open-source release (`MIT` recommended; add a `LICENSE` file in the repository root).
+- **License:** Released under the [MIT License](LICENSE).
 
 ```bibtex
 @misc{parvan2026firafum,
