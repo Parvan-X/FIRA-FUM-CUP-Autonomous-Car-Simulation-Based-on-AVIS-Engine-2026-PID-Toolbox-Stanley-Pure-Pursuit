@@ -1,0 +1,1 @@
+timestamp,dt,target_speed_kmh,actual_speed_kmh,throttle,steering,lateral_error,heading_error,lanes_ok,avoid_state,stop_requested,stop_reason,turn_intent,light_state,crosswalk_active,sign_name,lat_k_lat_term,lat_k_hdg_term,lat_k_lat_gain,lat_k_hdg_gain,lon_p,lon_i,lon_d
