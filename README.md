@@ -78,13 +78,13 @@ What `requirements.txt` installs:
 
 ```mermaid
 flowchart LR
-    AVIS["AVIS Engine Simulator"] -->|"TCP Frame + Telemetry (17.5 Hz cam / 30 Hz loop)"| PERC["Perception Layer\nBEV + Yellow/White Masks\nYellow Tracker + Boundary Guard"]
-    PERC -->|"e1, e2, curvature"| FILT["Signal Conditioning\nPT1Filter (6.0 Hz)\ndt-invariant"]
-    FILT -->|"Filtered e1, e2"| LAT["Lateral Controller\nStanley + Pure Pursuit\nRate Limit 2.2 rad/s"]
-    AVIS -->|"Speed & Sensors"| LON["Longitudinal PID\nKp=3.2, Ki=0.8, Kd=0.0\nCurve Limit + Deadzone"]
+    AVIS["AVIS Engine Simulator"] -->|"TCP Frame & Telemetry"| PERC["Perception Layer<br/>BEV + Yellow/White Masks<br/>Yellow Tracker + Boundary Guard"]
+    PERC -->|"e1, e2, curvature"| FILT["Signal Conditioning<br/>PT1Filter 6.0 Hz<br/>dt-invariant"]
+    FILT -->|"Filtered e1, e2"| LAT["Lateral Controller<br/>Stanley + Pure Pursuit<br/>Rate Limit 2.2 rad/s"]
+    AVIS -->|"Speed & Sensors"| LON["Longitudinal PID<br/>Kp=3.2, Ki=0.8, Kd=0.0<br/>Curve Limit + Deadzone"]
     LAT -->|"Steering %"| AVIS
     LON -->|"Throttle %"| AVIS
-    LAT <-->|"UDP 25010 / 25011"| TOOL["PID Toolbox GUI\nWiener Step + FFT + Live BO"]
+    LAT <-->|"UDP 25010 / 25011"| TOOL["PID Toolbox GUI<br/>Wiener Step + FFT + Live BO"]
 ```
 
 1. **Perception Layer (`perception/`):**
@@ -179,9 +179,9 @@ When returning from the left lane back to the right lane (`returning_right`), an
 ```mermaid
 stateDiagram-v2
     [*] --> idle: target_lane = right
-    idle --> avoiding_left: center < 900cm OR right < 675cm\nand left clear (+60cm)
-    avoiding_left --> returning_right: clear >= 0.6s after 1.8s\nOR max hold 5.5s
-    returning_right --> idle: 2.8s Smoothstep S-Curve complete\n(ret_scale: 0.15 -> 1.0)
+    idle --> avoiding_left: center lt 900cm OR right lt 675cm and left clear
+    avoiding_left --> returning_right: clear 0.6s after 1.8s OR max hold 5.5s
+    returning_right --> idle: 2.8s Smoothstep S-Curve complete
 ```
 
 ![Smoothstep Return Ramp](media/fig3_obstacle_return_ramp.png)
@@ -226,9 +226,9 @@ Located in `toolbox/pid_toolbox_gui.py` (Tkinter + Matplotlib), the Toolbox prov
 
 ```mermaid
 flowchart LR
-    GP["Gaussian Process\n(RBF Kernel)"] -->|"Expected Improvement"| CAND["Select Candidate\n(k_e, k_pp, Ld_gain)"]
-    CAND -->|"UDP 25011"| RUN["10s Live Closed-Loop\nEvaluation"]
-    RUN -->|"UDP 25010 (_bo_lock)"| COST["Compute J(theta)\nNormalized Curve RMSE + Jerk"]
+    GP["Gaussian Process<br/>RBF Kernel"] -->|"Expected Improvement"| CAND["Select Candidate<br/>k_e, k_pp, Ld_gain"]
+    CAND -->|"UDP 25011"| RUN["10s Live Closed-Loop<br/>Evaluation"]
+    RUN -->|"UDP 25010"| COST["Compute Cost J<br/>Normalized Curve RMSE + Jerk"]
     COST -->|"Update Observations"| GP
 ```
 
