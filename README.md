@@ -33,7 +33,7 @@ A full-stack autonomous driving, lane-keeping, obstacle-avoidance, and live cont
 
 ## 1. Installation & Requirements
 
-Tested on **Python 3.13** (package versions in `requirements.txt` are unpinned). Navigate into either workspace folder and install the required packages:
+Tested on **Python 3.13** with version-constrained `requirements.txt` (`numpy==2.2.4`, `scipy==1.15.3`, `opencv-python>=4.10.0.84`, `PyYAML==6.0.2`, `matplotlib==3.10.1`). Navigate into either workspace folder and install the required packages:
 
 ```bash
 cd control_workspace_stanley_pursuit
@@ -374,9 +374,9 @@ python main.py --drive --show-lane
 | **Lateral RMSE (`Lat RMSE`)** | `0.117 m` | `0.163 m` | `0.118 m` | `2.194 m`* | `0.104 m` |
 | **Max Lateral Error (`Max \|e₁\|`)** | `0.998 m` | `1.604 m` | `0.787 m` | `3.500 m`* | `1.428 m` |
 | **Steering Command Rate RMS** | `50.01 %/s` | `47.71 %/s` | `35.54 %/s` | `106.55 %/s` | `32.82 %/s` |
-| **Lane Lock (`lanes_ok`) / Maneuvers** | `99.62%` / — | `97.85%` / — | — / `0` dep. | `57.48%` / `31` avoids | `99.34%` / `0` triggers |
+| **Lane Lock (`lanes_ok`) / Maneuvers** | `99.62%` / — | `97.85%` / — | — / `0` (`\|e₁\| < 1.75 m`) | `57.48%` / `31` avoids | `99.34%` / `0` triggers |
 
-*\*In Obstacle Run `052630`, `Lat RMSE` and `Max |e₁|` include intentional `±3.5 m` target-lane jumps across `31` active obstacle-avoidance maneuvers (`avoiding_left` / `returning_right`). Separate reference: `0.032 m` Lat RMSE (track, config, and run count not archived).*
+*\*In Obstacle Run `052630`, `Lat RMSE` and `Max |e₁|` include intentional `±3.5 m` target-lane jumps across `31` active obstacle-avoidance maneuvers (`avoiding_left` / `returning_right`). Formal right-lane departure criterion: crossing either the left yellow divider or right white edge ($|e_1| > W_{\text{lane}}/2 = 1.75\text{ m}$ for vehicle centerline, or $|e_1| > (W_{\text{lane}} - W_{\text{veh}})/2$ for wheel/body boundary touch). Separate reference: `0.032 m` Lat RMSE (track, config, and run count not archived).*
 
 ### (b) Filter Design Properties
 | Property | Value | Notes |
@@ -387,10 +387,10 @@ python main.py --drive --show-lane
 ### (c) Baseline Controller Comparison (Pending Controlled Track Trials)
 | Controller | Track & Target Speed | `Lat RMSE` (mean ± std) | `Max \|e₁\|` | Steering Command Rate RMS | Lap Time | Departures (`N` runs) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **LQR (4-state bicycle)** | AVIS (`12.6–21.5 km/h` mean) | `0.490 ± 0.192 m` (`N = 4`) | `1.853 ± 1.142 m` | `183.89 ± 93.99 %/s` | — | — (`172208/173528/173853/181057`) |
+| **LQR (4-state bicycle)** | AVIS (`1.8–23.4 km/h` mean) | `0.563 ± 0.489 m` (`N = 35`) | `2.033 ± 1.066 m` | `244.59 ± 99.96 %/s` | — | `4.56 ± 9.27%` `> 1.75 m` |
 | **Pure Pursuit Only** | — | — | — | — | — | — |
 | **Stanley Only** | — | — | — | — | — | — |
-| **Stanley + Pure Pursuit (Ours)** | AVIS `1.2.9` (Race Map) | `0.132 ± 0.027 m` (`N = 3`) | `1.130 ± 0.424 m` | `44.42 ± 7.78 %/s` | `1:15` (Race) / `1:45` (Obstacle) | `0` (`211917`, `N = 1`) |
+| **Stanley + Pure Pursuit (Ours)** | AVIS (`36.4–50.0 km/h` mean) | `0.159 ± 0.057 m` (`N = 10`) | `1.080 ± 0.459 m` | `52.57 ± 24.23 %/s` | `1:15` (Race) / `1:45` (Obstacle) | `0.006 ± 0.018%` `> 1.75 m` |
 
 - **Experimental Interpretation & Reproducibility Status:** The logged metrics across all five archived CSV runs—Race Runs `205433`, `064416`, and `211917` (aggregated in Section 12.1) and Obstacle Runs `052630` (`31` avoidance cycles) and `221927` (`idle` segment)—represent real logged closed-loop telemetry under AVIS conditions, and are distinct from theoretical predictions or independent ground-truth validation. Likewise, `29.4 Hz` is a single live HUD observation (`Fig. 4b`), `58.0 km/h` comes from a single screenshot/run without archived YAML metadata (`Fig. 5e`), and `0.032 m` is an undocumented separate reference value that must **not** be cited as definitive proof of controller superiority until repeated trials, tracks, configs, and departure thresholds are recorded. Direct controller comparisons require identical tracks, vehicle configurations, target speeds, evaluation intervals, and measurement definitions.
 - **Speed Envelope Across AVIS Tracks:** Peak speed is profile-dependent and driven by the configured `max_lateral_accel_ms2` (`10.0 m/s²` in the two active workspace YAML configurations, not necessarily every preset in `Parameters/`) and track curvature. Tight-circuit runs saturated around `44–45 km/h`, whereas wider segments peaked near **`58.0 km/h`** (`Fig. 5e`).
@@ -399,7 +399,7 @@ python main.py --drive --show-lane
 - **Self-Referential Lateral Error:** `Lat RMSE` and `Max |e₁|` are computed from the **same BEV perception signal** used by the controller rather than an external simulator ground-truth pose.
 - **Flat-Road Homography & Scale Calibration:** The BEV pixel-to-meter scale depends on the configured lane-width reference and detected boundaries, assuming a flat road plane and fixed camera geometry; vehicle pitch under hard acceleration or braking shifts the homography and introduces transient `e₁` bias.
 - **Fixed HSV Thresholds:** Static HSV ranges for yellow and white markings may degrade under changing lighting, shadows, and image contrast.
-- **Asynchronous Rates & Experimental Scope:** The control loop and camera operate at different update rates (`30 Hz` vs. `~17.8 Hz`). Evaluation was performed on a single simulator family (`AVIS Engine 1.2.7 / 1.2.8 / 1.2.9`) with idealized ultrasonic sensors and a small number of tracks/runs. Note that Race-mode Live BO was tuned on `AVIS 1.2.7` Race Map and evaluated on `AVIS 1.2.9` Race Map (cross-version evaluation), whereas Obstacle-mode Live BO was tuned and evaluated on `AVIS 1.2.9` Obstacle Race Map; also note that the archived LQR baseline runs (`12.6–21.5 km/h` mean) ran at lower speeds than the `Stanley + Pure Pursuit` runs (`36.8–50.0 km/h` mean). Thus, results demonstrate observed behavior under tested simulation conditions rather than statistical generalization across arbitrary tracks or real-world vehicles.
+- **Asynchronous Rates & Experimental Scope:** The control loop and camera operate at different update rates (`30 Hz` vs. `~17.8 Hz`). Evaluation was performed on a single simulator family (`AVIS Engine 1.2.7 / 1.2.8 / 1.2.9`) with idealized ultrasonic sensors and a small number of tracks/runs. Note that Race-mode Live BO was tuned on `AVIS 1.2.7` Race Map and evaluated on `AVIS 1.2.9` Race Map (cross-version evaluation), whereas Obstacle-mode Live BO was tuned and evaluated on `AVIS 1.2.9` Obstacle Race Map; also note that the archived LQR baseline runs (`1.8–23.4 km/h` mean, `31.0 km/h` max) ran at lower speeds than the `Stanley + Pure Pursuit` Race runs (`36.4–50.0 km/h` mean, `89.0 km/h` max). Thus, results demonstrate observed behavior under tested simulation conditions rather than statistical generalization across arbitrary tracks or real-world vehicles.
 
 ### Computational Performance
 | Component / Environment | Observed / Target Value | Notes |
@@ -407,7 +407,7 @@ python main.py --drive --show-lane
 | **Perception Frame Time** | Not profiled separately | BEV + Sliding Window + Yellow Tracker |
 | **Control Loop Rate** | `30.0 Hz` target (`28.5–29.6 Hz` logged) | `29.4 Hz` observed in `PID Toolbox` (`Fig. 4b`) |
 | **Hardware & OS** | `HP ZBook 15 G3` (`Windows 10`) | `Intel Core i7-6820HQ @ 2.70 GHz`, `NVIDIA Quadro M1000M`, `16 GB RAM` |
-| **Software Stack** | `Python 3.13` (`numpy`, `scipy`, `opencv-python`, `pyyaml`, `matplotlib`) | `AVIS Engine: 1.2.7 / 1.2.8 / 1.2.9` (Race: `1.2.7–1.2.9`, Obstacle: `1.2.8–1.2.9`) |
+| **Software Stack** | `Python 3.13` (`numpy==2.2.4`, `scipy==1.15.3`, `opencv-python>=4.10.0.84`, `PyYAML==6.0.2`, `matplotlib==3.10.1`) | `AVIS Engine: 1.2.7 / 1.2.8 / 1.2.9` (Race: `1.2.7–1.2.9`, Obstacle: `1.2.8–1.2.9`) |
 
 ### Troubleshooting
 - **`FileNotFoundError: params.yaml`:** Run `python main.py` from inside `control_workspace_stanley_pursuit/` or `control_workspace_stanley_pursuit_obs_40/`, or pass `--params <path>`.
@@ -472,18 +472,47 @@ python main.py --drive --show-lane
 
 ## 12. Validation & Reproducibility
 
-### 12.1 Aggregated Multi-Run Telemetry Validation (`N = 9` Logged Runs)
-Across nine archived CSV telemetry logs (`259,124` total samples, `~146.1 minutes` of closed-loop driving), aggregated Race-mode statistics (`N = 3`: Runs `205433`, `064416`, `211917`; `146,460` samples, `83.7 minutes`) are:
+### 12.1 Aggregated Multi-Run Telemetry Validation & Statistical Uncertainty
+Across **`N = 10` substantial Race-mode runs** (`≥ 500` samples each from `PS Race.rar`; **`176,154` total samples**, **`100.67 minutes`** of closed-loop driving; excluding 5 brief `< 500`-row startup/aborted files and 1 corrupted archive entry), the per-run statistics and **95% Student-$t$ Confidence Intervals** ($df = 9$, $t_{0.975,9} = 2.262$) are:
 
-| Aggregated Metric (Race Mode, `N = 3` Runs) | Mean ± Sample Std | Range (Min – Max) | Notes |
+| Metric (Race Mode, `N = 10` Runs) | Mean ± Sample Std | 95% Confidence Interval | Pooled / Percentile Summary |
 | :--- | :---: | :---: | :--- |
-| **Lateral RMSE (`Lat RMSE`)** | **`0.132 ± 0.027 m`** | `0.117 – 0.163 m` | Perception-based BEV error |
-| **Max Lateral Error (`Max \|e₁\|`)** | **`1.130 ± 0.424 m`** | `0.787 – 1.604 m` | Nominal lane width: `3.5 m` |
-| **Steering Command Rate RMS** | **`44.42 ± 7.78 %/s`** | `35.54 – 50.01 %/s` | Steering variation indicator |
-| **Control Loop Rate** | `28.50 – 29.35 Hz` | `dt ≈ 34.1 – 35.1 ms` | Target loop rate: `30.0 Hz` |
+| **Lateral RMSE (`Lat RMSE`)** | **`0.159 ± 0.057 m`** | `[0.118, 0.200] m` | `p50 = 0.092 m`, `p90 = 0.247 m` |
+| **Max Lateral Error (`Max \|e₁\|`)** | **`1.080 ± 0.459 m`** | `[0.752, 1.408] m` | `p95 = 0.304 m`, `p99 = 0.485 m` |
+| **Steering Command Rate RMS** | **`52.57 ± 24.23 %/s`** | `[35.24, 69.90] %/s` | Steering variation indicator |
+| **Time Outside `\|e₁\| > 0.85 m` (tire margin)** | `0.220 ± 0.542 %` | `[0.000, 0.608] %` *(clamped at 0)* | `0.104 %` pooled (`176,154` frames) |
+| **Time Outside `\|e₁\| > 1.75 m` (centerline)** | `0.006 ± 0.018 %` | `[0.000, 0.019] %` *(clamped at 0)* | `0.0006 %` pooled (`1` frame in `176,154`) |
+| **Steering Saturation (`\|u\| ≥ 99%`)** | `0.271 ± 0.476 %` | `[0.000, 0.612] %` *(clamped at 0)* | Near-zero actuator saturation |
+| **Lane-Detection Loss (`lanes_ok == 0`)** | `2.39 ± 2.86 %` | `[0.34, 4.43] %` | Single-line / transient dropout rate |
 
-- **Obstacle Avoidance Validation (`N = 2` Logged Runs):** Run `052630` (`1113.1 s`, `29.47 Hz`) exercised **`31` complete `avoiding_left` $\to$ `returning_right` obstacle-avoidance cycles** up to `62.0 km/h`, while Run `221927` (`92.7 s`, `29.56 Hz`) validated obstacle-configuration lane keeping (`Lat RMSE = 0.104 m`, `99.34%` lane lock) on a clear `idle` segment.
-- **LQR Baseline Validation (`N = 4` Logged Runs, `77,119` samples, `43.8 minutes`):** Across Runs `172208`, `173528`, `173853`, and `181057` (`12.6–21.5 km/h` mean, `15.0–31.0 km/h` max), LQR recorded `Lat RMSE = 0.490 ± 0.192 m`, `Max |e₁| = 1.853 ± 1.142 m`, and `Steering Command Rate RMS = 183.89 ± 93.99 %/s` (compared to `0.132 ± 0.027 m` and `44.42 ± 7.78 %/s` for `Stanley + Pure Pursuit` at `36.8–50.0 km/h` mean).
+![Pooled Lateral Error Distribution and CDF](media/fig5_race_error_distribution.png)
+
+*Fig. 6: Empirical probability density and cumulative distribution (CDF) of perception-based lateral error across `N = 10` Race runs (`176,154` samples; `p95 = 0.304 m`, `p99 = 0.485 m`).*
+
+- **Archived GitHub Race Subset (`N = 3` Runs: `205433`, `064416`, `211917`; `146,460` samples, `83.7 minutes`):** `Lat RMSE = 0.132 ± 0.027 m`, `Max |e₁| = 1.130 ± 0.424 m`, `Steering Command Rate RMS = 44.42 ± 7.78 %/s` (`28.50–29.35 Hz`). Note that the `8` CSV files committed directly to GitHub contain `256,366` samples (`256,374` lines including 8 headers).
+- **Obstacle Avoidance Validation (`N = 22` Runs from `PS Obstacle.rar`, `118,053` samples, `66.78 minutes`, `110` active obstacle-avoidance maneuvers):**
+
+| Metric (Obstacle Mode, `N = 22` Runs) | Mean ± Sample Std | 95% Confidence Interval | Notes |
+| :--- | :---: | :---: | :--- |
+| **`idle`-Only Lane-Keeping `Lat RMSE`** | **`0.461 ± 0.624 m`** | `[0.184, 0.737] m` | Median `\|e₁\|`: `p50 = 0.111 m` (`11.0% > 0.85 m`) |
+| **Overall `Lat RMSE` (incl. lane changes)** | `1.098 ± 0.558 m` | `[0.851, 1.346] m` | Includes `±3.5 m` target-lane jumps across `110` avoids |
+| **Steering Command Rate RMS** | `130.90 ± 75.73 %/s` | `[97.32, 164.47] %/s` | Higher due to active lane-change maneuvers |
+| **Steering Saturation (`\|u\| ≥ 99%`)** | `13.80 ± 14.69 %` | `[7.29, 20.31] %` | Transient full-lock steering during overtakes |
+| **Lane-Detection Loss (`lanes_ok == 0`)** | `22.29 ± 18.37 %` | `[14.14, 30.43] %` | Single-line confidence drops during lane switches |
+- **LQR Baseline Validation (`N = 35` Valid Runs from `LQR.rar`, `265,823` samples, `151.59 minutes`, `1.8–23.4 km/h` mean / `31.0 km/h` max):**
+  - `Lat RMSE`: **`0.563 ± 0.489 m`** | 95% CI: `[0.395, 0.731] m` (pooled `|e₁|`: `p50 = 0.192 m`, `p95 = 0.887 m`, `p99 = 2.798 m`)
+  - `Max |e₁|`: **`2.033 ± 1.066 m`** | 95% CI: `[1.667, 2.399] m`
+  - `Steering Command Rate RMS`: **`244.59 ± 99.96 %/s`** | 95% CI: `[210.25, 278.93] %/s`
+  - `Time Outside > 0.85 m`: `11.43 ± 16.72 %` (95% CI: `[5.69, 17.17] %`) | `> 1.75 m`: `4.56 ± 9.27 %` (95% CI: `[1.38, 7.75] %`)
+  - `Steering Saturation (|u| ≥ 99%)`: `6.48 ± 8.64 %` (95% CI: `[3.51, 9.45] %`) | `Lane-Detection Loss`: `3.38 ± 9.62 %`
+
+![LQR vs Stanley+Pure Pursuit Statistical Comparison](media/fig6_lqr_vs_stanley_comparison.png)
+
+*Fig. 7: Statistical comparison of LQR (`N = 35` runs, `1.8–23.4 km/h` mean) vs. Stanley + Pure Pursuit Race (`N = 10` runs, `36.4–50.0 km/h` mean) with 95% Student-$t$ Confidence Intervals.*
+
+![Obstacle Avoidance Statistical Summary](media/fig7_obstacle_summary.png)
+
+*Fig. 8: Obstacle Avoidance (`N = 22` runs, `110` maneuvers) — (a) `idle`-state lateral error density (`p50 = 0.111 m`), and (b) `idle`-only `Lat RMSE` vs. avoidance maneuver count per run.*
 
 ### 12.2 Software & Telemetry Verification
 - **Offline Unit Tests:** `test_offline.py` verifies module interfaces without requiring a live simulator connection.
@@ -494,8 +523,8 @@ Across nine archived CSV telemetry logs (`259,124` total samples, `~146.1 minute
 | :--- | :---: | :--- |
 | **Simulator Versions** | Documented | `AVIS Engine 1.2.7 / 1.2.8 / 1.2.9` (Race: `1.2.7–1.2.9`; Obstacle: `1.2.8–1.2.9`) |
 | **Controller & Filter Configs** | Included | `control_workspace_*/params.yaml` and `Parameters/*.yaml` |
-| **Telemetry Logs (`N = 9` Runs)** | Verified | `259,124` total samples across Race, Obstacle & LQR baseline runs |
-| **Python Dependencies** | Unpinned | `requirements.txt` (`numpy`, `scipy`, `opencv-python`, `pyyaml`, `matplotlib`) |
+| **Telemetry Logs (`N = 67` Valid Runs)** | Verified | `560,030` samples (`~319 min`): `10` Race, `22` Obstacle, `35` LQR baseline |
+| **Python Dependencies** | Pinned / Bounded | `requirements.txt` (`numpy==2.2.4`, `scipy==1.15.3`, `opencv-python>=4.10.0.84`, `PyYAML==6.0.2`, `matplotlib==3.10.1`) |
 | **Lap Times (AVIS `1.2.9` Race Map)** | Recorded | `1:15` (`75 s`) without obstacle; `1:45` (`105 s`) with obstacles |
 | **Baseline Controlled Comparisons** | Future Work | Controlled track comparisons (`LQR / PP / Stanley / Hybrid`) pending |
 
