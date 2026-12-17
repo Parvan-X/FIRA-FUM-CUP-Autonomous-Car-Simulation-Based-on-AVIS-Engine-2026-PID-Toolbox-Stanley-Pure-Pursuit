@@ -332,6 +332,5 @@ python main.py --drive --show-lane
 
 | Member | Role | GitHub |
 | :--- | :--- | :--- |
-| **Mohsen Mirmehrabi** *(edit if needed)* | Control Architecture, Bayesian Optimization & Integration | [@Parvan-X](https://github.com/Parvan-X) |
-| **Team Member 2** | Computer Vision (BEV, HSV, Boundary Guard) | `@github-handle` |
-| **Team Member 3** | Simulation Testing, Telemetry & Tuning | `@github-handle` |
+| **Mohsen Mirmehrabi**| Control Architecture, Bayesian Optimization & Integration | [@Mmirmehrabi](https://github.com/Mmirmehrabi) |
+| **Mehrshad Tanjoo** | Computer Vision (BEV, HSV, Boundary Guard) | [@Mehrshad-Tanjoo](https://github.com/Mehrshad-Tanjoo) |
