@@ -25,8 +25,9 @@ A full-stack autonomous driving, lane-keeping, obstacle-avoidance, and live cont
 8. [PID Toolbox (`pid_toolbox_gui.py`) — Algorithms & Control Theory](#8-pid-toolbox-pid_toolbox_guipy--algorithms--control-theory)
 9. [Live Bayesian Optimization (`autotune_stanley.py`)](#9-live-bayesian-optimization-autotune_stanleypy)
 10. [How to Run](#10-how-to-run)
-11. [Results, Media & Team](#11-results-media--team)
+11. [Results & Media](#11-results--media)
 12. [Validation & Reproducibility](#12-validation--reproducibility)
+13. [Competition Achievement, Team & Citation](#13-competition-achievement-team--citation)
 
 ---
 
@@ -362,7 +363,7 @@ python main.py --drive --show-lane
 
 ---
 
-## 11. Results, Media & Team
+## 11. Results & Media
 
 ### (a) Closed-Loop Performance Metrics
 | Metric | Logged Race Run `205433` (AVIS `1.2.9`) | Logged Race Run `064416` (61 min) | Logged Race Run `211917` (97 s) | Logged Obstacle Run `052630` (AVIS `1.2.9`) | Logged Obstacle Run `221927` (`idle` seg.) |
@@ -466,35 +467,6 @@ python main.py --drive --show-lane
 | $f_c$ | PT1 low-pass filter cutoff frequency (`6.0`) | $\text{Hz}$ |
 | $a_{\text{lat,max}}$ | Maximum permissible lateral acceleration | $\text{m/s}^2$ |
 
-### Competition Achievement & Team — Parvan
-
-- **Event:** FIRA FUM CUP 2026 — Robotics & Innovation Boot Camp (December 16–17, 2026)
-- **Venue:** Faculty of Engineering, Ferdowsi University of Mashhad, Iran
-- **Result:** **3rd Place — Autonomous Cars Challenge Simulation (Pro)** (Verify Certificate: [`AWD-T252HCCAZA`](https://events.avisengine.com/verify/award/AWD-T252HCCAZA))
-
-| Member | Role | GitHub |
-| :--- | :--- | :--- |
-| **Mohsen Mirmehrabi** | Control Architecture, Bayesian Optimization & Integration | [@Mmirmehrabi](https://github.com/Mmirmehrabi) |
-| **Mehrshad Tanjoo** | Computer Vision (BEV, HSV, Boundary Guard) | [@Mehrshad-Tanjoo](https://github.com/Mehrshad-Tanjoo) |
-
-| Team Parvan — FIRA FUM CUP 2026 Finalist | Certificate of Award (3rd Place — Pro) |
-| :---: | :---: |
-| ![Team Parvan — FIRA FUM CUP 2026](media/photo_5845756764433880928_y.jpg) | ![FIRA FUM CUP 2026 Certificate of Award — Team Parvan](media/photo_5845756764433880927_w.jpg) |
-
-*Team Parvan (Mohsen Mirmehrabi & Mehrshad Tanjoo) — 3rd Place in Autonomous Cars Challenge Simulation (Pro), VAHDANI CUP / FIRA FUM CUP 2026.*
-
-### License & Citation
-- **License:** `TODO(author): add LICENSE file (e.g., MIT) and specify license here.`
-
-```bibtex
-@misc{parvan2026firafum,
-  title  = {FIRA FUM CUP 2026 Autonomous Driving Control System on AVIS Engine},
-  author = {Mirmehrabi, Mohsen and Tanjoo, Mehrshad},
-  year   = {2026},
-  url    = {https://github.com/Parvan-X/FIRA-FUM-CUP-Autonomous-Car-Simulation-Based-on-AVIS-Engine-2026-PID-Toolbox-Stanley-Pure-Pursuit}
-}
-```
-
 ---
 
 ## 12. Validation & Reproducibility
@@ -524,3 +496,34 @@ Across the five archived CSV telemetry logs (`182,005` total samples, `~102.3 mi
 | **Hardware / OS Specification** | `TODO(author)` | Record CPU, GPU, RAM, and OS build |
 | **Lap Time & Formal Departure Threshold** | `TODO(author)` | Record `LapTimerWindow` times and `|e₁|` departure bound |
 | **Ground-Truth & Baseline Runs** | `TODO(author)` | Compare LQR / PP-only / Stanley-only / Hybrid on identical tracks |
+
+---
+
+## 13. Competition Achievement, Team & Citation
+
+- **Event:** FIRA FUM CUP 2026 — Robotics & Innovation Boot Camp (December 16–17, 2026)
+- **Venue:** Faculty of Engineering, Ferdowsi University of Mashhad, Iran
+- **Result:** **3rd Place — Autonomous Cars Challenge Simulation (Pro)** (Verify Certificate: [`AWD-T252HCCAZA`](https://events.avisengine.com/verify/award/AWD-T252HCCAZA))
+
+| Member | Role | GitHub |
+| :--- | :--- | :--- |
+| **Mohsen Mirmehrabi** | Control Architecture, Bayesian Optimization & Integration | [@Mmirmehrabi](https://github.com/Mmirmehrabi) |
+| **Mehrshad Tanjoo** | Computer Vision (BEV, HSV, Boundary Guard) | [@Mehrshad-Tanjoo](https://github.com/Mehrshad-Tanjoo) |
+
+| Team Parvan — FIRA FUM CUP 2026 Finalist | Certificate of Award (3rd Place — Pro) |
+| :---: | :---: |
+| ![Team Parvan — FIRA FUM CUP 2026](media/photo_5845756764433880928_y.jpg) | ![FIRA FUM CUP 2026 Certificate of Award — Team Parvan](media/photo_5845756764433880927_w.jpg) |
+
+*Team Parvan (Mohsen Mirmehrabi & Mehrshad Tanjoo) — 3rd Place in Autonomous Cars Challenge Simulation (Pro), VAHDANI CUP / FIRA FUM CUP 2026.*
+
+### License & Citation
+- **License:** `TODO(author): add LICENSE file (e.g., MIT) and specify license here.`
+
+```bibtex
+@misc{parvan2026firafum,
+  title  = {FIRA FUM CUP 2026 Autonomous Driving Control System on AVIS Engine},
+  author = {Mirmehrabi, Mohsen and Tanjoo, Mehrshad},
+  year   = {2026},
+  url    = {https://github.com/Parvan-X/FIRA-FUM-CUP-Autonomous-Car-Simulation-Based-on-AVIS-Engine-2026-PID-Toolbox-Stanley-Pure-Pursuit}
+}
+```
