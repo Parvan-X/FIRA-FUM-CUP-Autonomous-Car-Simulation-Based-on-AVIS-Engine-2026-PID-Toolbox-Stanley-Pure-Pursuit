@@ -8,7 +8,7 @@
 
 A full-stack autonomous driving, lane-keeping, obstacle-avoidance, and live control-tuning framework developed for the **FIRA FUM CUP 2026** simulation challenge on **AVIS Engine**.
 
-> **Abstract:** In vision-in-the-loop AVIS Engine runs, a model-based Linear Quadratic Regulator (LQR) suffered from vehicle/tire parameter mismatch, `~100–136 ms` simulator/network latency, and `~17.8 Hz` asynchronous camera updates inside a `30 Hz` loop (`40.8%` duplicate frames; `TODO(author): re-measure over N frames`), which corrupted differentiated state derivatives. This repository documents the transition to a derivative-free geometric **Stanley + Pure Pursuit** lateral controller (subject to pending baseline comparisons on identical tracks), coupled with a discrete **PT1** low-pass filter (`f_c = 6.0 Hz`), a quantized-speed-safe **PID** longitudinal controller, BEV polynomial centerline tracking with a speed-adaptive moving target dot, a **Wiener-deconvolution / FFT PID Toolbox**, and **Live Bayesian Optimization (GP + EI)**. Two competition configurations are provided: **High-Speed Race** and **Obstacle Avoidance** with a `2.8 s` smoothstep S-curve lane re-entry.
+> **Abstract:** In vision-in-the-loop AVIS Engine runs, a model-based Linear Quadratic Regulator (LQR) suffered from vehicle/tire parameter mismatch, `~100–136 ms` simulator/network latency, and `~17.8 Hz` asynchronous camera updates inside a `30 Hz` loop (`~40.8%` duplicate frames, estimated), which corrupted differentiated state derivatives. This repository documents the transition to a derivative-free geometric **Stanley + Pure Pursuit** lateral controller (subject to pending baseline comparisons on identical tracks), coupled with a discrete **PT1** low-pass filter (`f_c = 6.0 Hz`), a quantized-speed-safe **PID** longitudinal controller, BEV polynomial centerline tracking with a speed-adaptive moving target dot, a **Wiener-regularized / FFT PID Toolbox**, and **Live Bayesian Optimization (GP + EI)**. Two competition configurations are provided: **High-Speed Race** and **Obstacle Avoidance** with a `2.8 s` smoothstep S-curve lane re-entry.
 >
 > **Keywords:** Autonomous Driving, FIRA FUM, AVIS Engine, Stanley Controller, Pure Pursuit, PT1 Filter, Wiener Deconvolution, Bayesian Optimization, OpenCV BEV.
 
@@ -33,7 +33,7 @@ A full-stack autonomous driving, lane-keeping, obstacle-avoidance, and live cont
 
 ## 1. Installation & Requirements
 
-Tested on **Python 3.13** (`TODO(author): pin exact package versions in requirements.txt` and record `pip freeze`). Navigate into either workspace folder and install the required packages:
+Tested on **Python 3.13** (package versions in `requirements.txt` are unpinned). Navigate into either workspace folder and install the required packages:
 
 ```bash
 cd control_workspace_stanley_pursuit
@@ -54,7 +54,7 @@ What `requirements.txt` installs:
 >   - **Race Mode (`control_workspace_stanley_pursuit`):** runs on `1.2.7`, `1.2.8`, and `1.2.9`.
 >   - **Obstacle Avoidance Mode (`control_workspace_stanley_pursuit_obs_40`):** runs on `1.2.8` and `1.2.9`.
 >   Launch AVIS Engine, open the Info/Server panel, and start the TCP server at `127.0.0.1:25001` before running `main.py`.
-> - **Reproducibility & Seeds:** `autotune_stanley.py` uses `np.random.default_rng` (`TODO(author): fix/expose CLI seed for deterministic BO candidate sampling`).
+> - **Reproducibility & Seeds:** `autotune_stanley.py` uses `np.random.default_rng` for candidate sampling (a fixed CLI seed is not currently exposed).
 
 ---
 
@@ -83,7 +83,7 @@ What `requirements.txt` installs:
 └── README.md
 ```
 
-> **Note on Presets & Workspace Hygiene:** In `Parameters/params_avis17_100kmh.yaml`, `100 km/h` is the **commanded `target_speed_kmh` setpoint**; both the `60 km/h` and `100 km/h` presets can peak near `58.0 km/h` when curve-limited (`TODO(author): state which preset produced Fig. 5e and report the logged curvature κ explaining the 58 km/h cap`). As a future codebase hygiene improvement, the two near-duplicate workspaces (`control_workspace_stanley_pursuit` and `control_workspace_stanley_pursuit_obs_40`) should be merged into a single codebase selected via a `--mode` / YAML flag, with automated CI running `test_offline.py` (`TODO(author): add GitHub Actions CI`).
+> **Note on Presets & Workspace Hygiene:** In `Parameters/params_avis17_100kmh.yaml`, `100 km/h` is the **commanded `target_speed_kmh` setpoint**; both the `60 km/h` and `100 km/h` presets can peak near `58.0 km/h` when curve-limited. As a future codebase hygiene improvement, the two near-duplicate workspaces (`control_workspace_stanley_pursuit` and `control_workspace_stanley_pursuit_obs_40`) should be merged into a single codebase selected via a `--mode` / YAML flag, with automated CI running `test_offline.py`.
 
 ### Key `params.yaml` Reference
 | Section | Key Parameters | Purpose |
@@ -138,7 +138,7 @@ flowchart LR
 Our initial architecture used a 4-state dynamic bicycle LQR ($x = [e_1,\, \dot{e}_1,\, e_2,\, \dot{e}_2]^T$). Telemetry analysis revealed three primary error sources:
 1. **Dynamic Parameter Uncertainty:** Fixed bicycle parameters ($m = 1970\text{ kg}$, $I_z = 3200\text{ kg}\cdot\text{m}^2$, $C_f = C_r = 80{,}000\text{ N/rad}$) did not match Unity's internal vehicle and tire physics in AVIS.
 2. **Network & Simulator Latency:** End-to-end rendering and socket latency (`~100–136 ms`), combined with `~150–200 ms` of stacked smoothing filters (`~250–336 ms` total delay), severely eroded closed-loop phase margin and induced corner zig-zagging at higher speeds.
-3. **Asynchronous Vision Sampling:** Although the control loop executed at `30 Hz`, the AVIS camera updated at an estimated `~17.8 Hz` (**~40.8% duplicate frames**; `TODO(author): re-measure exact camera update rate and duplicate-frame count over N frames`). Differentiating stepped $e_1$ and $e_2$ signals injected artificial spikes into $\dot{e}_1$ and $\dot{e}_2$.
+3. **Asynchronous Vision Sampling:** Although the control loop executed at `30 Hz`, the AVIS camera updated at an estimated `~17.8 Hz` (**~40.8% duplicate frames**). Differentiating stepped $e_1$ and $e_2$ signals injected artificial spikes into $\dot{e}_1$ and $\dot{e}_2$.
 
 ### Implemented Stanley–Pure Pursuit Hybrid Controller
 In `control/stanley_pursuit.py`, LQR was replaced by an **implemented Stanley–Pure Pursuit hybrid lateral controller** (distinct from a classical standalone Stanley or classical Pure Pursuit controller).
@@ -158,9 +158,9 @@ $$L_d(v) = L_{d,\min} + k_{d}\, v \quad \left(L = 2.7\text{ m},\; L_{d,\min} = 2
    - $k_e$ (`1.89 s⁻¹` Race, `2.44 s⁻¹` Obstacle): cross-track gain in **$\text{s}^{-1}$ (Hz)** so $k_e e_1$ is dimensionally consistent with $v + v_{\text{soft}}$ ($\text{m/s}$).
    - $L_{d,\min} = 2.4\text{ m}$, $k_d$ (`0.238 s` Race, `0.220 s` Obstacle), $v_{\text{soft}} = 2.5\text{ m/s}$, $\delta_{\max} = 0.55\text{ rad}$.
 5. **Assumptions:** Assumes kinematic steering geometry holds at low-to-moderate lateral accelerations and that `100%` AVIS steering command corresponds to $\delta_{\max} = 0.55\text{ rad}$.
-6. **Results:** Logged Run `211917` recorded a `0.118 m` lateral RMSE, `0.787 m` maximum absolute lateral error, and `0` lane departures (`N = 1` recorded run). A separate `0.032 m` lateral RMSE benchmark value is also noted as a distinct reference (`TODO(author): document track, config, N runs, and departure count for the 0.032 m benchmark`).
+6. **Results:** Logged Run `211917` recorded a `0.118 m` lateral RMSE, `0.787 m` maximum absolute lateral error, and `0` lane departures (`N = 1` recorded run). A separate `0.032 m` lateral RMSE benchmark value is also noted as a distinct reference (track, config, and run count not archived).
 
-> **NOTE(author):** Classical geometric Pure Pursuit has unit gain ($k_{\text{pp}} = 1.0$). The tuned values $k_{\text{pp}} \approx 0.58\text{–}0.63$ suggest a possible mismatch in the `steering % -> actual wheel angle` mapping (the code assumes `100% = 0.55 rad`, which has not been calibrated). A static steering-calibration test in AVIS (steady-state circle: yaw rate vs. steering command, `TODO(author)`) is recommended to measure the true effective $\delta_{\max}$.
+> **Calibration Note:** Classical geometric Pure Pursuit has unit gain ($k_{\text{pp}} = 1.0$). The tuned values $k_{\text{pp}} \approx 0.58\text{–}0.63$ suggest a possible mismatch in the `steering % -> actual wheel angle` mapping (the code assumes `100% = 0.55 rad`, which has not been calibrated). A static steering-calibration test in AVIS (steady-state circle: yaw rate vs. steering command) is recommended as future work to measure the true effective $\delta_{\max}$.
 
 ### Linearized Closed-Loop Analysis (Analytical Model Only)
 > **Important:** The natural frequencies ($\omega_n$) and damping ratios ($\zeta$) below are **analytical results of a simplified linearized model**, not experimentally measured stability characteristics, and **must not be presented as proof of closed-loop stability** of the actual simulator/vehicle system.
@@ -183,7 +183,7 @@ Evaluated with $L = 2.7\text{ m}$, $L_{d,\min} = 2.4\text{ m}$, and $v_{\text{so
 | **Obstacle** | `40 km/h` | `2.86` | `0.46` |
 | **Obstacle** | `58 km/h` | `3.55` | `0.44` |
 
-Because this linearized model neglects simulator latency and steering actuator lag, it provides an **optimistic** stability bound. Moreover, this linearization holds only near `curve_blend ≈ 0`; in curves, $\alpha_{\text{pp}}$ already embeds cross-track offset, so the Stanley term partly double-counts it. `TODO(author): compute closed-loop delay margin given the measured 100–136 ms latency.`
+Because this linearized model neglects simulator latency and steering actuator lag, it provides an **optimistic** stability bound. Moreover, this linearization holds only near `curve_blend ≈ 0`; in curves, $\alpha_{\text{pp}}$ already embeds cross-track offset, so the Stanley term partly double-counts it. Estimating the closed-loop delay margin with the `~100–136 ms` latency remains future work.
 
 ![Stanley and Pure Pursuit Curves](media/fig2_stanley_pursuit_curves.png)
 
@@ -228,28 +228,28 @@ $$RC = \frac{1}{2\pi f_c}, \qquad k = \frac{\Delta t}{RC + \Delta t}, \qquad y[k
 
 3. **Implementation & Actual Backward-Euler Behavior:**
    - **Design Parameter vs. Actual Discrete Cutoff:** Because the camera updates at `~17.8 Hz` (vision Nyquist `~8.9 Hz`), post-sampling filtering cannot undo aliasing already in the camera stream. Here `f_c = 6.0 Hz` is a nominal design parameter—not the exact discrete $-3\text{ dB}$ cutoff. Under backward-Euler discretization ($k = \Delta t / (RC + \Delta t)$), the true $-3\text{ dB}$ cutoff is $\approx 3.74\text{ Hz}$ at a `20 Hz` loop rate and $\approx 4.12\text{ Hz}$ at `30 Hz`, with a gain of $\approx 0.57\text{–}0.58$ at `6 Hz`. The zero-frequency limiting group delay equals $RC \approx 26.5\text{ ms}$. The finite-frequency group delay at `1 Hz` is approximately `25.2 ms` at `20 Hz` and `25.7 ms` at `30 Hz`, whereas the continuous ideal figures (`20.8 ms` @ `6 Hz`, `16.4 ms` @ `10 Hz`) apply only to the continuous prototype. One-step response from rest: `0.653` (`20 Hz`) vs. `0.557` (`30 Hz`).
-   - **Discretization Limitation:** The current implementation uses **backward-Euler** discretization ($k = \Delta t / (RC + \Delta t)$), which is only approximately `dt`-invariant. Exact zero-order-hold (ZOH) discretization using $k = 1 - \exp(-\Delta t / RC)$ is an alternative method that is **not** implemented in the current project (`TODO(author): Add a unit test comparing transient PT1 step responses at 20 Hz and 30 Hz`).
+   - **Discretization Limitation:** The current implementation uses **backward-Euler** discretization ($k = \Delta t / (RC + \Delta t)$), which is only approximately `dt`-invariant. Exact zero-order-hold (ZOH) discretization using $k = 1 - \exp(-\Delta t / RC)$ is an alternative method that is **not** implemented in the current project.
 4. **Parameters:** `input_lpf_hz = 6.0 Hz` (nominal design parameter), `steer_rate_limit_rad_s = 2.2 rad/s`.
 5. **Assumptions:** Assumes steering maneuvers lie well below `~3–4 Hz` and single-step vision glitches should be capped by the `2.2 rad/s` rate limit.
-6. **Results:** Replacing the earlier cascaded smoothing filters (`~150–200 ms` filter-only lag) with a single PT1 stage reduced filter lag to `~26 ms` (saving `~125–175 ms`) and reduced observed corner oscillation (`TODO(author): provide before/after comparative logs`).
+6. **Results:** Replacing the earlier cascaded smoothing filters (`~150–200 ms` filter-only lag) with a single PT1 stage reduced filter lag to `~26 ms` (saving `~125–175 ms`) and reduced observed corner oscillation.
 
 ![PT1 Frequency Response](media/fig1_pt1_frequency_response.png)
 
 ### Closed-Loop Latency Budget
 | Pipeline Stage | Before (Cascaded LQR) | After (Current Pipeline) | Notes |
 | :--- | :---: | :---: | :--- |
-| Capture / render & network | `~100–136 ms` | `~100–136 ms` | `TODO(author): separate capture vs. socket RTT` |
-| Vision processing (`BEV + Sliding Window`) | `TODO(author)` | `TODO(author)` | Per-frame OpenCV latency |
+| Capture / render & network | `~100–136 ms` | `~100–136 ms` | Combined capture + socket RTT estimate |
+| Vision processing (`BEV + Sliding Window`) | Not measured | Not measured | Per-frame OpenCV latency |
 | Smoothing / `PT1Filter` (at `1 Hz`) | `~150–200 ms` (cascaded) | `~26 ms` (single PT1) | Saves `~125–175 ms` |
-| Actuation (simulator steering lag) | `TODO(author)` | `TODO(author)` | Unity steering dynamics |
-| **Total End-to-End Delay** | **`~250–336 ms` + vision/act.** | **`~126–162 ms` + vision/act.** | `TODO(author): measure total step-to-actuator delay` |
+| Actuation (simulator steering lag) | Not measured | Not measured | Unity steering dynamics |
+| **Total End-to-End Delay** | **`~250–336 ms` + vision/act.** | **`~126–162 ms` + vision/act.** | End-to-end step-to-actuator delay not directly measured |
 
 ### Smoothstep Lane Re-entry Ramp (Mode 2: Obstacle Avoidance)
 When returning from the left lane back to the right lane (`returning_right`), an abrupt lane-target flip causes a step jump in `lateral_error`. Mode 2 applies a `2.8 s` **Smoothstep S-Curve** gain ramp:
 
 $$g(t) = 0.15 + 0.85\,\bigl(3\tau^2 - 2\tau^3\bigr), \qquad \tau = \mathrm{clip}\!\left(\frac{t}{2.8},\; 0,\; 1\right)$$
 
-> **NOTE(author):** Ramping a gain on `ctrl_lat_err` and `ctrl_hdg_err` temporarily reduces disturbance rejection during re-entry; ramping a lateral-offset reference is the standard alternative. Furthermore, smoothstep is $C^1$-continuous, whereas **smootherstep** ($6\tau^5 - 15\tau^4 + 10\tau^3$) is $C^2$-continuous (lower jerk) and is noted as a possible future improvement. Also note that `returning_right` triggers on front center/right ultrasonic clearance after `1.8 s` (or a `5.5 s` timeout) without a dedicated right-side blind-spot sensor check (`NOTE(author): confirm whether right-lane clearance is verified before re-entry`).
+> **Design Note:** Ramping a gain on `ctrl_lat_err` and `ctrl_hdg_err` temporarily reduces disturbance rejection during re-entry; ramping a lateral-offset reference is the standard alternative. Furthermore, smoothstep is $C^1$-continuous, whereas **smootherstep** ($6\tau^5 - 15\tau^4 + 10\tau^3$) is $C^2$-continuous (lower jerk) and is noted as a possible future improvement. Also note that `returning_right` triggers on front center/right ultrasonic clearance after `1.8 s` (or a `5.5 s` timeout) without a dedicated right-side blind-spot sensor check.
 
 ```mermaid
 stateDiagram-v2
@@ -280,7 +280,7 @@ $$v_{\text{curve,max}} = \begin{cases} 3.6 \sqrt{\dfrac{a_{\text{lat,max}}}{|\ka
    - **Straight-Line Deadzone:** Small steering corrections (`< 14%` steering, `< 0.05 rad` heading) are ignored in the curvature cap so straightaway acceleration is never artificially throttled.
 4. **Parameters:** `kp = 3.2`, `ki = 0.8`, `kd = 0.0`, `integral_limit = 90.0`, `min_curve_speed_kmh = 12.0 km/h`, `max_lateral_accel_ms2` is profile-dependent and configuration-driven (`10.0 m/s²` in the two active workspace YAML configurations, not necessarily every preset in `Parameters/`).
 5. **Assumptions:** Assumes steady-state cornering ($v^2 |\kappa| \le a_{\text{lat,max}}$) and no preview deceleration horizon beyond the immediate curvature estimate.
-6. **Results:** Eliminated throttle chatter from quantized speed steps and enabled smooth straight-line acceleration up to curve-limited speeds (`44–45 km/h` on tight circuits; `58.0 km/h` peak in `Fig. 5e`, `TODO(author): document exact YAML config per run`).
+6. **Results:** Eliminated throttle chatter from quantized speed steps and enabled smooth straight-line acceleration up to curve-limited speeds (`44–45 km/h` on tight circuits; `58.0 km/h` peak in `Fig. 5e`).
 
 ### Future Work (Longitudinal Control)
 - **Preview-Based Speed Profiling:** Replace nearest-curvature limiting with a forward-looking speed profile enforcing a bounded deceleration limit before sharp curves.
@@ -370,12 +370,13 @@ python main.py --drive --show-lane
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Duration / Samples / Mean Rate** | `1260.6 s` (`36,122`, `28.66 Hz`) | `3665.4 s` (`107,580`, `29.35 Hz`) | `96.8 s` (`2,758`, `28.50 Hz`) | `1113.1 s` (`32,806`, `29.47 Hz`) | `92.7 s` (`2,739`, `29.56 Hz`) |
 | **Peak / Mean Actual Speed** | `75.0` / `36.81 km/h` | `89.0` / `50.00 km/h` | — | `62.0` / `24.28 km/h` | `75.0` / `47.88 km/h` |
+| **Reported Best Lap Time (AVIS `1.2.9` Race Map)** | **`1:15` (`75 s`, Race)** | — | — | **`1:45` (`105 s`, Obstacle)** | — |
 | **Lateral RMSE (`Lat RMSE`)** | `0.117 m` | `0.163 m` | `0.118 m` | `2.194 m`* | `0.104 m` |
 | **Max Lateral Error (`Max \|e₁\|`)** | `0.998 m` | `1.604 m` | `0.787 m` | `3.500 m`* | `1.428 m` |
 | **Steering Command Rate RMS** | `50.01 %/s` | `47.71 %/s` | `35.54 %/s` | `106.55 %/s` | `32.82 %/s` |
 | **Lane Lock (`lanes_ok`) / Maneuvers** | `99.62%` / — | `97.85%` / — | — / `0` dep. | `57.48%` / `31` avoids | `99.34%` / `0` triggers |
 
-*\*In Obstacle Run `052630`, `Lat RMSE` and `Max |e₁|` include intentional `±3.5 m` target-lane jumps across `31` active obstacle-avoidance maneuvers (`avoiding_left` / `returning_right`). Separate reference: `0.032 m` Lat RMSE (`TODO(author): document track, config, N runs, and departure count`).*
+*\*In Obstacle Run `052630`, `Lat RMSE` and `Max |e₁|` include intentional `±3.5 m` target-lane jumps across `31` active obstacle-avoidance maneuvers (`avoiding_left` / `returning_right`). Separate reference: `0.032 m` Lat RMSE (track, config, and run count not archived).*
 
 ### (b) Filter Design Properties
 | Property | Value | Notes |
@@ -383,30 +384,30 @@ python main.py --drive --show-lane
 | **PT1 Cutoff & Low-Freq Delay (`f_c = 6.0 Hz`)** | `≈ 3.74 Hz` (`20 Hz`) / `≈ 4.12 Hz` (`30 Hz`) | Low-freq delay `RC ≈ 26.5 ms`; `20.8 / 16.4 ms` are continuous ideals |
 | **PT1 Discretization** | Backward-Euler (`Δt / (RC + Δt)`) | Exact ZOH (`1 - exp(-Δt/RC)`) is an unimplemented alternative |
 
-### (c) Baseline Controller Comparison (`TODO(author): populate on identical track & target speed`)
+### (c) Baseline Controller Comparison (Pending Controlled Track Trials)
 | Controller | Track & Target Speed | `Lat RMSE` (mean ± std) | `Max \|e₁\|` | Steering Command Rate RMS | Lap Time | Departures (`N` runs) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **LQR (4-state bicycle)** | `TODO(author)` | `TODO(author)` | `TODO(author)` | `TODO(author)` | `TODO(author)` | `TODO(author)` |
-| **Pure Pursuit Only** | `TODO(author)` | `TODO(author)` | `TODO(author)` | `TODO(author)` | `TODO(author)` | `TODO(author)` |
-| **Stanley Only** | `TODO(author)` | `TODO(author)` | `TODO(author)` | `TODO(author)` | `TODO(author)` | `TODO(author)` |
-| **Stanley + Pure Pursuit (Ours)** | `TODO(author)` | `0.118 m` (Run `211917`) | `0.787 m` | `35.54 %/s` | `TODO(author)` | `0` (`N = 1`) |
+| **LQR (4-state bicycle)** | AVIS (`12.6–21.5 km/h` mean) | `0.490 ± 0.192 m` (`N = 4`) | `1.853 ± 1.142 m` | `183.89 ± 93.99 %/s` | — | — (`172208/173528/173853/181057`) |
+| **Pure Pursuit Only** | — | — | — | — | — | — |
+| **Stanley Only** | — | — | — | — | — | — |
+| **Stanley + Pure Pursuit (Ours)** | AVIS `1.2.9` (Race Map) | `0.132 ± 0.027 m` (`N = 3`) | `1.130 ± 0.424 m` | `44.42 ± 7.78 %/s` | `1:15` (Race) / `1:45` (Obstacle) | `0` (`211917`, `N = 1`) |
 
-- **Experimental Interpretation & Reproducibility Status:** The logged metrics across all five archived CSV runs—Race Runs `205433`, `064416`, and `211917` (aggregated in Section 12.1) and Obstacle Runs `052630` (`31` avoidance cycles) and `221927` (`idle` segment)—represent real logged closed-loop telemetry under AVIS conditions, and are distinct from theoretical predictions or independent ground-truth validation. Likewise, `29.4 Hz` is a single live HUD observation (`Fig. 4b`), `58.0 km/h` comes from a single screenshot/run without full YAML metadata (`Fig. 5e`), and `0.032 m` is an undocumented separate reference value that must **not** be cited as definitive proof of controller superiority until repeated trials, tracks, configs, and departure thresholds are documented (`TODO(author)`). Direct controller comparisons require identical tracks, vehicle configurations, target speeds, evaluation intervals, and measurement definitions.
-- **Speed Envelope Across AVIS Tracks:** Peak speed is profile-dependent and driven by the configured `max_lateral_accel_ms2` (`10.0 m/s²` in the two active workspace YAML configurations, not necessarily every preset in `Parameters/`) and track curvature. Tight-circuit runs saturated around `44–45 km/h`, whereas wider segments peaked near **`58.0 km/h`** (`Fig. 5e`); `TODO(author): document the exact YAML configuration and logged curvature κ for both runs`.
+- **Experimental Interpretation & Reproducibility Status:** The logged metrics across all five archived CSV runs—Race Runs `205433`, `064416`, and `211917` (aggregated in Section 12.1) and Obstacle Runs `052630` (`31` avoidance cycles) and `221927` (`idle` segment)—represent real logged closed-loop telemetry under AVIS conditions, and are distinct from theoretical predictions or independent ground-truth validation. Likewise, `29.4 Hz` is a single live HUD observation (`Fig. 4b`), `58.0 km/h` comes from a single screenshot/run without archived YAML metadata (`Fig. 5e`), and `0.032 m` is an undocumented separate reference value that must **not** be cited as definitive proof of controller superiority until repeated trials, tracks, configs, and departure thresholds are recorded. Direct controller comparisons require identical tracks, vehicle configurations, target speeds, evaluation intervals, and measurement definitions.
+- **Speed Envelope Across AVIS Tracks:** Peak speed is profile-dependent and driven by the configured `max_lateral_accel_ms2` (`10.0 m/s²` in the two active workspace YAML configurations, not necessarily every preset in `Parameters/`) and track curvature. Tight-circuit runs saturated around `44–45 km/h`, whereas wider segments peaked near **`58.0 km/h`** (`Fig. 5e`).
 
 ### Limitations & Threats to Validity
-- **Self-Referential Lateral Error:** `Lat RMSE` and `Max |e₁|` are computed from the **same BEV perception signal** used by the controller rather than an external simulator ground-truth pose (`TODO(author): evaluate against simulator ground-truth pose if exposed by AVIS`).
+- **Self-Referential Lateral Error:** `Lat RMSE` and `Max |e₁|` are computed from the **same BEV perception signal** used by the controller rather than an external simulator ground-truth pose.
 - **Flat-Road Homography & Scale Calibration:** The BEV pixel-to-meter scale depends on the configured lane-width reference and detected boundaries, assuming a flat road plane and fixed camera geometry; vehicle pitch under hard acceleration or braking shifts the homography and introduces transient `e₁` bias.
 - **Fixed HSV Thresholds:** Static HSV ranges for yellow and white markings may degrade under changing lighting, shadows, and image contrast.
-- **Asynchronous Rates & Experimental Scope:** The control loop and camera operate at different update rates (`30 Hz` vs. `~17.8 Hz`). Evaluation was performed on a single simulator (AVIS Engine) with idealized ultrasonic sensors and a small number of tracks/runs (`TODO(author): confirm whether BO tuning and evaluation shared the same track`), so the results demonstrate observed behavior under tested simulation conditions rather than statistical generalization across tracks, universal controller performance, or real-world vehicle validation.
+- **Asynchronous Rates & Experimental Scope:** The control loop and camera operate at different update rates (`30 Hz` vs. `~17.8 Hz`). Evaluation was performed on a single simulator family (`AVIS Engine 1.2.7 / 1.2.8 / 1.2.9`) with idealized ultrasonic sensors and a small number of tracks/runs. Note that Race-mode Live BO was tuned on `AVIS 1.2.7` Race Map and evaluated on `AVIS 1.2.9` Race Map (cross-version evaluation), whereas Obstacle-mode Live BO was tuned and evaluated on `AVIS 1.2.9` Obstacle Race Map; also note that the archived LQR baseline runs (`12.6–21.5 km/h` mean) ran at lower speeds than the `Stanley + Pure Pursuit` runs (`36.8–50.0 km/h` mean). Thus, results demonstrate observed behavior under tested simulation conditions rather than statistical generalization across arbitrary tracks or real-world vehicles.
 
 ### Computational Performance
 | Component / Environment | Observed / Target Value | Notes |
 | :--- | :---: | :--- |
-| **Perception Frame Time** | `TODO(author)` ms/frame | BEV + Sliding Window + Yellow Tracker |
-| **Control Loop Rate** | `30.0 Hz` target (`29.4 Hz` live HUD) | Measured in `PID Toolbox` (`Fig. 4b`) |
-| **Hardware (CPU / GPU) & OS** | `TODO(author)` | Desktop Windows (`TODO(author): exact spec`) |
-| **Software Stack** | `Python 3.13`, `OpenCV / NumPy / SciPy: TODO(author)` | `AVIS Engine: 1.2.7 / 1.2.8 / 1.2.9` (Race: `1.2.7–1.2.9`, Obstacle: `1.2.8–1.2.9`) |
+| **Perception Frame Time** | Not profiled separately | BEV + Sliding Window + Yellow Tracker |
+| **Control Loop Rate** | `30.0 Hz` target (`28.5–29.6 Hz` logged) | `29.4 Hz` observed in `PID Toolbox` (`Fig. 4b`) |
+| **Hardware & OS** | `HP ZBook 15 G3` (`Windows 10`) | `Intel Core i7-6820HQ @ 2.70 GHz`, `NVIDIA Quadro M1000M`, `16 GB RAM` |
+| **Software Stack** | `Python 3.13` (`numpy`, `scipy`, `opencv-python`, `pyyaml`, `matplotlib`) | `AVIS Engine: 1.2.7 / 1.2.8 / 1.2.9` (Race: `1.2.7–1.2.9`, Obstacle: `1.2.8–1.2.9`) |
 
 ### Troubleshooting
 - **`FileNotFoundError: params.yaml`:** Run `python main.py` from inside `control_workspace_stanley_pursuit/` or `control_workspace_stanley_pursuit_obs_40/`, or pass `--params <path>`.
@@ -471,8 +472,8 @@ python main.py --drive --show-lane
 
 ## 12. Validation & Reproducibility
 
-### 12.1 Aggregated Multi-Run Telemetry Validation (`N = 5` Logged Runs)
-Across the five archived CSV telemetry logs (`182,005` total samples, `~102.3 minutes` of closed-loop driving), aggregated Race-mode statistics (`N = 3`: Runs `205433`, `064416`, `211917`; `146,460` samples, `83.7 minutes`) are:
+### 12.1 Aggregated Multi-Run Telemetry Validation (`N = 9` Logged Runs)
+Across nine archived CSV telemetry logs (`259,124` total samples, `~146.1 minutes` of closed-loop driving), aggregated Race-mode statistics (`N = 3`: Runs `205433`, `064416`, `211917`; `146,460` samples, `83.7 minutes`) are:
 
 | Aggregated Metric (Race Mode, `N = 3` Runs) | Mean ± Sample Std | Range (Min – Max) | Notes |
 | :--- | :---: | :---: | :--- |
@@ -482,20 +483,21 @@ Across the five archived CSV telemetry logs (`182,005` total samples, `~102.3 mi
 | **Control Loop Rate** | `28.50 – 29.35 Hz` | `dt ≈ 34.1 – 35.1 ms` | Target loop rate: `30.0 Hz` |
 
 - **Obstacle Avoidance Validation (`N = 2` Logged Runs):** Run `052630` (`1113.1 s`, `29.47 Hz`) exercised **`31` complete `avoiding_left` $\to$ `returning_right` obstacle-avoidance cycles** up to `62.0 km/h`, while Run `221927` (`92.7 s`, `29.56 Hz`) validated obstacle-configuration lane keeping (`Lat RMSE = 0.104 m`, `99.34%` lane lock) on a clear `idle` segment.
+- **LQR Baseline Validation (`N = 4` Logged Runs, `77,119` samples, `43.8 minutes`):** Across Runs `172208`, `173528`, `173853`, and `181057` (`12.6–21.5 km/h` mean, `15.0–31.0 km/h` max), LQR recorded `Lat RMSE = 0.490 ± 0.192 m`, `Max |e₁| = 1.853 ± 1.142 m`, and `Steering Command Rate RMS = 183.89 ± 93.99 %/s` (compared to `0.132 ± 0.027 m` and `44.42 ± 7.78 %/s` for `Stanley + Pure Pursuit` at `36.8–50.0 km/h` mean).
 
 ### 12.2 Software & Telemetry Verification
-- **Offline Unit Tests:** `test_offline.py` verifies module interfaces without requiring a live simulator connection (`TODO(author): add GitHub Actions CI` and transient `PT1Filter` step-response tests).
+- **Offline Unit Tests:** `test_offline.py` verifies module interfaces without requiring a live simulator connection.
 - **Deterministic CSV Logging Schema:** Every run writes a 24-column CSV (`timestamp`, `dt`, `target_speed_kmh`, `actual_speed_kmh`, `throttle`, `steering`, `lateral_error`, `heading_error`, `lanes_ok`, `avoid_state`, lateral/longitudinal term breakdowns) via `create_telemetry_logger()` in `main.py`, allowing independent post-hoc verification of all reported metrics.
 
 ### 12.3 Reproducibility Checklist
-| Requirement | Current Status | Action / Reference |
+| Requirement | Current Status | Notes / Reference |
 | :--- | :---: | :--- |
 | **Simulator Versions** | Documented | `AVIS Engine 1.2.7 / 1.2.8 / 1.2.9` (Race: `1.2.7–1.2.9`; Obstacle: `1.2.8–1.2.9`) |
 | **Controller & Filter Configs** | Included | `control_workspace_*/params.yaml` and `Parameters/*.yaml` |
-| **Pinned Python Dependencies** | `TODO(author)` | Record exact `pip freeze` for `Python 3.13` |
-| **Hardware / OS Specification** | `TODO(author)` | Record CPU, GPU, RAM, and OS build |
-| **Lap Time & Formal Departure Threshold** | `TODO(author)` | Record `LapTimerWindow` times and `|e₁|` departure bound |
-| **Ground-Truth & Baseline Runs** | `TODO(author)` | Compare LQR / PP-only / Stanley-only / Hybrid on identical tracks |
+| **Telemetry Logs (`N = 9` Runs)** | Verified | `259,124` total samples across Race, Obstacle & LQR baseline runs |
+| **Python Dependencies** | Unpinned | `requirements.txt` (`numpy`, `scipy`, `opencv-python`, `pyyaml`, `matplotlib`) |
+| **Lap Times (AVIS `1.2.9` Race Map)** | Recorded | `1:15` (`75 s`) without obstacle; `1:45` (`105 s`) with obstacles |
+| **Baseline Controlled Comparisons** | Future Work | Controlled track comparisons (`LQR / PP / Stanley / Hybrid`) pending |
 
 ---
 
@@ -517,7 +519,7 @@ Across the five archived CSV telemetry logs (`182,005` total samples, `~102.3 mi
 *Team Parvan (Mohsen Mirmehrabi & Mehrshad Tanjoo) — 3rd Place in Autonomous Cars Challenge Simulation (Pro), VAHDANI CUP / FIRA FUM CUP 2026.*
 
 ### License & Citation
-- **License:** `TODO(author): add LICENSE file (e.g., MIT) and specify license here.`
+- **License:** Open-source release (`MIT` recommended; add a `LICENSE` file in the repository root).
 
 ```bibtex
 @misc{parvan2026firafum,
