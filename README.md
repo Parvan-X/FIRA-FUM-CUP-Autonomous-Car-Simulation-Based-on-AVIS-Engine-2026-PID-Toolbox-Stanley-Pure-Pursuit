@@ -280,7 +280,7 @@ $$v_{\text{curve,max}} = \begin{cases} 3.6 \sqrt{\dfrac{a_{\text{lat,max}}}{|\ka
    - **Straight-Line Deadzone:** Small steering corrections (`< 14%` steering, `< 0.05 rad` heading) are ignored in the curvature cap so straightaway acceleration is never artificially throttled.
 4. **Parameters:** `kp = 3.2`, `ki = 0.8`, `kd = 0.0`, `integral_limit = 90.0`, `min_curve_speed_kmh = 12.0 km/h`, `max_lateral_accel_ms2` is profile-dependent and configuration-driven (`10.0 m/s²` in the two active workspace YAML configurations, not necessarily every preset in `Parameters/`).
 5. **Assumptions:** Assumes steady-state cornering ($v^2 |\kappa| \le a_{\text{lat,max}}$) and no preview deceleration horizon beyond the immediate curvature estimate.
-6. **Results:** Eliminated throttle chatter from quantized speed steps and enabled smooth straight-line acceleration up to curve-limited speeds (`44–45 km/h` on tight circuits; `58.0 km/h` peak in `Fig. 5e`).
+6. **Results:** Eliminated throttle chatter from quantized speed steps and enabled smooth straight-line acceleration up to curve-limited speeds (`44–45 km/h` on tight circuits; up to `58.0 km/h` observed on wider segments and `89.0 km/h` peak in Logged Run `064416`).
 
 ### Future Work (Longitudinal Control)
 - **Preview-Based Speed Profiling:** Replace nearest-curvature limiting with a forward-looking speed profile enforcing a bounded deceleration limit before sharp curves.
@@ -392,8 +392,8 @@ python main.py --drive --show-lane
 | **Stanley Only** | — | — | — | — | — | — |
 | **Stanley + Pure Pursuit (Ours)** | AVIS (`36.4–50.0 km/h` mean) | `0.159 ± 0.057 m` (`N = 10`) | `1.080 ± 0.459 m` | `52.57 ± 24.23 %/s` | `1:15` (Race) / `1:45` (Obstacle) | `0.006 ± 0.018%` `> 1.75 m` |
 
-- **Experimental Interpretation & Reproducibility Status:** The logged metrics across all five archived CSV runs—Race Runs `205433`, `064416`, and `211917` (aggregated in Section 12.1) and Obstacle Runs `052630` (`31` avoidance cycles) and `221927` (`idle` segment)—represent real logged closed-loop telemetry under AVIS conditions, and are distinct from theoretical predictions or independent ground-truth validation. Likewise, `29.4 Hz` is a single live HUD observation (`Fig. 4b`), `58.0 km/h` comes from a single screenshot/run without archived YAML metadata (`Fig. 5e`), and `0.032 m` is an undocumented separate reference value that must **not** be cited as definitive proof of controller superiority until repeated trials, tracks, configs, and departure thresholds are recorded. Direct controller comparisons require identical tracks, vehicle configurations, target speeds, evaluation intervals, and measurement definitions.
-- **Speed Envelope Across AVIS Tracks:** Peak speed is profile-dependent and driven by the configured `max_lateral_accel_ms2` (`10.0 m/s²` in the two active workspace YAML configurations, not necessarily every preset in `Parameters/`) and track curvature. Tight-circuit runs saturated around `44–45 km/h`, whereas wider segments peaked near **`58.0 km/h`** (`Fig. 5e`).
+- **Experimental Interpretation & Reproducibility Status:** The logged metrics across all archived CSV runs—Race Runs (`N = 10`, Section 12.1), Obstacle Runs (`N = 22`), and LQR Baseline Runs (`N = 35`)—represent real logged closed-loop telemetry under AVIS conditions, and are distinct from theoretical predictions or independent ground-truth validation. Likewise, `29.4 Hz` is a single live HUD observation (`Fig. 4b`), `58.0 km/h` comes from an observed AVIS `1.2.9` cornering run without archived YAML metadata, and `0.032 m` is an undocumented separate reference value that must **not** be cited as definitive proof of controller superiority until repeated trials, tracks, configs, and departure thresholds are recorded. Direct controller comparisons require identical tracks, vehicle configurations, target speeds, evaluation intervals, and measurement definitions.
+- **Speed Envelope Across AVIS Tracks:** Peak speed is profile-dependent and driven by the configured `max_lateral_accel_ms2` (`10.0 m/s²` in the two active workspace YAML configurations, not necessarily every preset in `Parameters/`) and track curvature. Tight-circuit runs saturated around `44–45 km/h`, whereas wider segments reached `58.0 km/h` in cornering tests and up to `89.0 km/h` in Logged Race Run `064416`.
 
 ### Limitations & Threats to Validity
 - **Self-Referential Lateral Error:** `Lat RMSE` and `Max |e₁|` are computed from the **same BEV perception signal** used by the controller rather than an external simulator ground-truth pose.
@@ -433,18 +433,6 @@ python main.py --drive --show-lane
 ![Obstacle Avoidance Demo](media/obstacle_demo.gif)
 
 *Fig. 5d: Live obstacle avoidance maneuver — early ultrasonic detection, left-lane overtake, and smooth `2.8 s` S-curve re-entry into the main lane.*
-
-![58 km/h Precision Cornering](media/high_speed_cornering_58kmh.jpg)
-
-*Fig. 5e: Precision corner entry at `58.0 km/h` (`Steering: -3 / -4`, `Target 179 / Yellow 161`, `BOUNDARY CLEAR`, AVIS Info Panel open).*
-
-![Full System Obstacle Avoidance View](media/obstacle_avoidance_view.jpg)
-
-*Fig. 5f: Full closed-loop obstacle-avoidance pipeline in AVIS Engine (`40.0 km/h`, `Lap Timer`, `Road Mask`, `Yellow Tracker`, `Boundary Guard`, and `Active Lane Mask`).*
-
-![High-Speed Curve Cornering View](media/curve_cornering_view.jpg)
-
-*Fig. 5g: Left-curve tracking in AVIS Engine (`42.0 km/h`, `Stanley + Pure Pursuit`, `Boundary Guard: BOUNDARY CLEAR`, `Yellow Tracker`, and `Active Lane Mask`).*
 
 ### Nomenclature
 | Symbol | Description | Unit |
