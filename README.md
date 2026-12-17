@@ -341,6 +341,6 @@ python main.py --drive --show-lane
 
 | Team Parvan — FIRA FUM CUP 2026 Finalist | Certificate of Award (3rd Place — Pro) |
 | :---: | :---: |
-| ![Team Parvan — FIRA FUM CUP 2026](media/team_parvan_fira_fum_2026.jpg) | ![FIRA FUM CUP 2026 Certificate of Award — Team Parvan](media/fira_fum_2026_certificate.jpg) |
+| ![Team Parvan — FIRA FUM CUP 2026](media/photo_5845756764433880928_y.jpg) | ![FIRA FUM CUP 2026 Certificate of Award — Team Parvan](media/photo_5845756764433880927_w.jpg) |
 
 *Team Parvan (Mohsen Mirmehrabi & Mehrshad Tanjoo) — 3rd Place in Autonomous Cars Challenge Simulation (Pro), VAHDANI CUP / FIRA FUM CUP 2026.*
