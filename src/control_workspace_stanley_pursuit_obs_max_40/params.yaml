@@ -1,0 +1,110 @@
+simulator:
+  host: 127.0.0.1
+  port: 25001
+  timeout: 5.0
+live_bridge:
+  enabled: true
+  host: 127.0.0.1
+  telemetry_port: 25010
+  command_port: 25011
+target_speed_kmh: 100.0
+perception:
+  mode: opencv
+  target_lane: right
+  lane_width_meters: 3.5
+  canny_low: 50
+  canny_high: 150
+  roi_top_ratio: 0.55
+  mock_lateral_amp: 0.4
+  mock_freq_hz: 0.15
+friend_pipeline:
+  lane_width_meters: 3.5
+  lane_slope_max: 3.0
+  lane_band_margin: 0.6
+  canny_low: 50
+  canny_high: 150
+  sign_model_path: perception/friend_pipeline/traffic_sign_cnn.pt
+  obstacle_model_path: perception/friend_pipeline/obstacle_cnn.pt
+  yolo_barrier_weights: perception/friend_pipeline/weights/best.pt
+  sign_conf_threshold: 0.9
+  sign_confirm_frames: 2
+  sign_crop_margin: 0.12
+  stop_seconds: 3.0
+  stop_ignore_seconds: 5.0
+  turn_trigger_h_frac: 0.1
+  turn_lost_delay: 0.4
+  turn_duration: 2.0
+  straight_duration: 1.5
+  turn_cooldown_seconds: 3.0
+  pending_timeout: 8.0
+  speed_limit_scale: 0.75
+  light_min_d_frac: 0.025
+  light_hold_seconds: 1.5
+  light_single_v: 195.0
+  light_margin: 8.0
+  crosswalk_hold_seconds: 1.5
+  vis_stop_bottom: 0.55
+  vis_slow_bottom: 0.33
+  obstacle_model_conf: 0.6
+  obstacle_model_band_bottom: 0.3
+  road_gate_hue_tol: 10.0
+  road_gate_sat_tol: 20.0
+  road_gate_val_tol: 25.0
+  side_obstacle_cm: 60.0
+  avoid:
+    shift_frac: 0.42
+    shift_time: 0.9
+    clear_cm: 175.0
+    max_hold: 5.0
+    clear_confirm: 0.45
+    return_time: 1.6
+sensors:
+  angle_deg: 40
+  window_size: 3
+  filter_type: median
+  warning_distance_cm: 900.0
+  emergency_distance_cm: 80.0
+behavior:
+  crosswalk_speed_kmh: 15.0
+  turn_speed_kmh: 15.0
+  avoid_speed_kmh: 22.0
+  obstacle_slow_speed_factor: 0.5
+  turn_steer_cmd: 45.0
+  side_avoid_steer_cmd: 20.0
+  avoid_offset_to_meters: 1.2
+  emergency_brake_cmd: -100.0
+  stop_brake_cmd: -60.0
+longitudinal:
+  kp: 3.2
+  ki: 0.8
+  kd: 0.0
+  filter_alpha: 0.2
+  integral_limit: 90.0
+  min_curve_speed_kmh: 12.0
+  max_lateral_accel_ms2: 10.0
+  wheelbase_m: 2.7
+  max_steer_rad: 0.55
+stanley_pursuit:
+  max_steer_rad: 0.55
+  k_e: 2.44
+  v_soft_ms: 2.5
+  k_pp: 0.58
+  lookahead_min_m: 2.4
+  lookahead_gain_s: 0.22
+  input_lpf_hz: 6.0
+  steer_rate_limit_rad_s: 2.2
+  steer_sign: 1.0
+nurbs:
+  enabled: false
+  lookahead_min_m: 1.4
+  lookahead_gain: 0.25
+  lookahead_max_m: 4.5
+  bev_horizon_m: 7.5
+  w_p0: 2.0
+  w_p1: 1.2
+  w_p2_lane: 1.4
+  w_p3_lane: 1.0
+  w_p2_turn_apex: 2.4
+  turn_lateral_m: 3.2
+  turn_forward_m: 5.5
+  num_samples: 32
