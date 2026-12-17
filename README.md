@@ -156,6 +156,7 @@ In `perception/lane_detector.py`, lane perception runs without neural networks:
 | Boundary Guard (Straight & Entry) | Boundary Guard (Curve Tracking) |
 | :---: | :---: |
 | ![Boundary Guard Live Demo](media/boundary_guard_demo.gif) | ![Boundary Guard Curve Demo](media/boundary_guard_curve_demo.gif) |
+
 *Fig. 2c: Real-time `Boundary Guard` corridor adapting dynamically to steering angle through straightaways and curves (`BOUNDARY CLEAR`).*
 
 ---
@@ -218,6 +219,7 @@ Located in `toolbox/pid_toolbox_gui.py` (Tkinter + Matplotlib), the Toolbox prov
    - Computes the Fast Fourier Transform (FFT) of `lateral_error`, `heading_error`, and `steering` to identify sensor/vision noise frequency bands, guiding the `PT1Filter` cutoff choice (`6.0 Hz`).
 
 ![PID Toolbox Live UDP Monitor](media/pid_toolbox_live.gif)
+
 *Fig. 4b: Live `PID Toolbox` GUI (`29.4 Hz` UDP telemetry, 4-panel Speed / Error / Stanley+PP / PID curves, live gain tuning, and `Auto-Tune Stanley+PP (Live BO)`).*
 
 ---
@@ -285,24 +287,31 @@ python main.py --drive --show-lane
 
 ### Live Demo GIFs & Simulator Screenshots
 ![Race Mode Demo](media/race_demo.gif)
+
 *Fig. 5a: High-speed cornering & lane-keeping demo in Race Mode (`Stanley + Pure Pursuit`, `Boundary Guard`, `Yellow Tracker`, and `Active Lane Mask`).*
 
 ![Curve Tracking Demo](media/curve_demo.gif)
+
 *Fig. 5b: Smooth curve tracking demo showing real-time BEV centerline fitting, moving lookahead target dot, and `Boundary Guard` clearance.*
 
 ![Precision Cornering Demo](media/precision_cornering_demo.gif)
+
 *Fig. 5c: Precision cornering demo at high speed with `Boundary Guard` and `Yellow Tracker` synchronized.*
 
 ![Obstacle Avoidance Demo](media/obstacle_demo.gif)
+
 *Fig. 5d: Live obstacle avoidance maneuver — early ultrasonic detection, left-lane overtake, and smooth `2.8 s` S-curve re-entry into the main lane.*
 
 ![58 km/h Precision Cornering](media/high_speed_cornering_58kmh.jpg)
+
 *Fig. 5e: Precision corner entry at `58.0 km/h` (`Steering: -3 / -4`, `Target 179 / Yellow 161`, `BOUNDARY CLEAR`, AVIS Info Panel open).*
 
 ![Full System Obstacle Avoidance View](media/obstacle_avoidance_view.jpg)
+
 *Fig. 5f: Full closed-loop obstacle-avoidance pipeline in AVIS Engine (`40.0 km/h`, `Lap Timer`, `Road Mask`, `Yellow Tracker`, `Boundary Guard`, and `Active Lane Mask`).*
 
 ![High-Speed Curve Cornering View](media/curve_cornering_view.jpg)
+
 *Fig. 5g: Left-curve tracking in AVIS Engine (`42.0 km/h`, `Stanley + Pure Pursuit`, `Boundary Guard: BOUNDARY CLEAR`, `Yellow Tracker`, and `Active Lane Mask`).*
 
 ### Nomenclature
